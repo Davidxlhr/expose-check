@@ -10,7 +10,7 @@ Die README.md ist etwas anderes, nämlich die spätere Kurzanleitung für Lehren
   Barrierefreiheit nach **WCAG 2.2 AA**. Das gilt für alles, auch wenn es nicht dabeisteht.
 - **Lehrende** stellen in `index.html` (Regel-Editor + Formular-Vorschau) formale Vorgaben
   für Exposés ein, z. B. höchstens 3 Personen pro Gruppe oder Problembeschreibung höchstens
-  700 Zeichen. Daraus laden sie **eine einzige HTML-Datei** herunter.
+  400 Zeichen. Daraus laden sie **eine einzige HTML-Datei** herunter.
 - **Studierende** öffnen diese Datei per Doppelklick (offline, `file://`), füllen das
   Exposé aus, sehen pro Regel, ob sie erfüllt ist, und speichern über die Druckfunktion
   des Browsers als PDF.
@@ -41,7 +41,8 @@ js/export.js            baut die eigenständige Studierenden-Datei (nur App, hol
 js/app.js               Einstieg: lädt data/regeln.json per fetch, startet Editor + Vorschau
 css/formular.css        Formular (App + Studierenden-Datei)
 css/editor.css          Regel-Editor (nur App)
-css/druck.css           Druckansicht, eingebunden mit media="print"
+css/druck.css           Druckansicht (nur das Exposé, ½ A4), eingebunden mit media="print"
+.nojekyll               leer: GitHub Pages liefert die Dateien ohne Jekyll-Build unverändert aus
 README.md               Platzhalter für die Anleitung für Lehrende
 PROJEKTWISSEN.md        diese Datei
 .claude/settings.json   Projekt-Hook (Nu Html Checker), versioniert
@@ -247,7 +248,7 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   die Vorschau lässt den Titel der Editor-Seite in Ruhe (wie bei den Überschriften, Teil 1).
 - Alles erfüllt: „Alle verbindlichen Vorgaben sind erfüllt.“ (+ „Bitte beachten Sie den
   Hinweis in der Prüfung.“) im Statusbereich **und sichtbar** in `#absenden-meldung`.
-  **Platzhalter**, bis Druckansicht/PDF kommen.
+  **Seit Stufe 5** folgt darauf die Druckansicht (siehe unten).
 
 ### Entwurf
 - „Entwurf speichern“: Blob + createObjectURL + verstecktes `a download`, Name
@@ -322,7 +323,7 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   Zwei Statusbereiche im HTML: `#statusmeldung` (Formular) und `#editor-statusmeldung` (Editor),
   damit sich die 100-ms-Timer der beiden Ansagen nicht gegenseitig löschen.
 - `app.js`: `ladeStandard()` (fetch `data/regeln.json`, `cache: no-cache`) wirft Errors mit
-  verständlichem Text: unter `file://` „direkt als Datei geöffnet … StackBlitz“, 404, anderer
+  verständlichem Text: unter `file://` „direkt als Datei geöffnet … unter https://davidxlhr.github.io/expose-check/“, 404, anderer
   Status, kaputtes JSON. `beiAenderung(regelsatz)` startet beim ersten Mal `starteFormular`
   (modus vorschau), danach `aktualisiereRegelsatz`; `null` → „Keine Vorschau: …“.
 
@@ -455,6 +456,85 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   Chrome headless mit `--blink-settings=scriptEnabled=false` liefert weder DOM noch Bild.
 - `/barrierefreiheit-pruefen`: keine Verstöße. Hinweis zu B13 (zweiter Klick nur angesagt) behoben.
 
+## Druckansicht (Stufe 5)
+
+### Ablauf (formular.js)
+- Vor dem Knopf „Exposé erzeugen“ steht `p#absenden-hinweis.hinweis` („Prüft Ihre Angaben. Passt alles, öffnet
+  sich die Druckfunktion Ihres Browsers. Wählen Sie dort als Ziel „Als PDF speichern“.“), am Knopf per
+  aria-describedby. Der PDF-Hinweis im Kopf bleibt.
+- Absenden mit kannErzeugen: `druckansicht()` baut `article.druckansicht` (am Ende von `div.expose`, alte
+  wird ersetzt), `teile.druckStand` = JSON der Angaben, Meldung sichtbar + Ansage („Alle verbindlichen Vorgaben
+  sind erfüllt. [Hinweis] Wählen Sie im Druckdialog „Als PDF speichern“. Hat er sich nicht geöffnet, klicken Sie
+  erneut auf „Exposé erzeugen“.“), dann `drucken()` → `window.print()`. Fokus bleibt auf dem Knopf.
+- Nur studierende: Seitentitel während des Druckens „Exposé – <Projekttitel>“ (sonst Namen, sonst Regelsatz),
+  weil Browser ihn als PDF-Dateinamen vorschlagen; `afterprint` (once) bzw. die nächste Prüfung setzen ihn zurück.
+  Die Vorschau lässt den Titel der Editor-Seite in Ruhe.
+- `pruefen()` verwirft die Druckansicht (und leert die Meldung), sobald sich die Angaben vom druckStand
+  unterscheiden. aufbauen() setzt `teile.druck = null` (Neuaufbau entfernt sie ohnehin). So wird nie ein
+  veraltetes oder ungültiges Exposé gedruckt.
+- Nur studierende: `p.druck-leer` („Es wurde noch kein Exposé erzeugt …“), wird gedruckt, wenn jemand die Seite
+  ohne erzeugtes Exposé druckt. In der App wird ohne Exposé die Seite normal gedruckt (Editor druckbar).
+
+### Inhalt (`article.druckansicht aria-labelledby="druck-titel"`)
+- `header.druck-kopf`: `p.druck-rubrik` („Exposé · <Regelsatz-Titel>“, ohne Projekttitel nur der Regelsatz-Titel),
+  Überschrift `#druck-titel` = Projekttitel bzw. „Exposé“ (Ebene wie das Formular: studierende h2, Vorschau h4;
+  kein h1, weil der Nu Html Checker vor h1 in article warnt).
+- `dl.druck-eckdaten` (dt/dd in div): Arbeitsform, Benotung **nur bei Gruppenarbeit** (bleibt bei Einzelarbeit in den
+  Angaben, wird nicht gedruckt), „Erstellt am“ mit `time datetime`. Leere Arbeitsform wird weggelassen.
+- `table.druck-personen`: caption „Person“/„Personen“, th scope=col Name | Matrikelnummer | Theorieschwerpunkt
+  („8: Titel“), getrimmt, leer → „keine Angabe“ (nur möglich, wenn die Pflichtregel aus ist).
+- `section.druck-abschnitt` je Problem, Zweck und sichtbarem Zusatzfeld (Label als Überschrift h3/h5), leere fallen weg.
+  Text: Leerzeilen trennen Absätze (eigene `p.druck-text`), einfache Umbrüche bleiben (`white-space: pre-line`),
+  Leerzeichen am Zeilenende und am Rand des Textes fallen weg.
+
+### CSS
+- formular.css: `@media screen { .druckansicht, .druck-leer { display: none } }`.
+- druck.css: `@page { size: A4 portrait; margin: 15mm 18mm }`. Mit `:has()` wird alles ausgeblendet, was weder
+  das Exposé ist, noch darin liegt, noch es enthält; die Behälter darum (main, div.expose, App-Spalten mit
+  Grid und Rahmen) verlieren Rand, Breite und Layout. Exposé: **Arial 10 pt**, Zeilenhöhe 1,3, Titel 12 pt,
+  Rubrik 9 pt #4d4d4d, Tabelle 9,5 pt, Linien Schwarz/#6b6b6b. Arial, weil es auf Windows/macOS/Linux
+  (Liberation Sans) gleich breit ist; system-ui wäre überall eine andere Schrift und anders lang.
+
+### Halbe Seite und Zeichengrenzen (Wunsch User: höchstens ½ DIN-A4)
+- Gemessen wird der Inhalt ab Blattoberkante, Grenze 148,5 mm (oberer Rand 15 mm inklusive).
+- Worst Case im Test: Gruppe mit 3 Personen, lange Namen (~40 Zeichen), die längsten Schwerpunkte (8, 5, 4,
+  brechen in der Tabelle um), Projekttitel 150 Zeichen, Benotung, Problem und Zweck voll bis zur Grenze.
+- Ergebnis (Chrome / Firefox, mm Inhaltsende):
+  | Grenze | Fließtext | 2 Absätze je Text | 3 Absätze je Text |
+  |---|---|---|---|
+  | 700 (Start) | 168 | – | 192 |
+  | 500 / 450 | 143 / 143 | 155 / 155 | 158 |
+  | **400** | **134 / 134** | **137 / 136** | 158 / 157 |
+  Ohne Projekttitel 129, Einzelarbeit 114. Titel 150 passt bei 12 pt in 2 Zeilen (100/120 gleich hoch).
+- **Entscheidung: Problem und Zweck je 400 Zeichen, Projekttitel bleibt 150** (Meldungen/Herkunft unverändert).
+  400 lässt bei Fließtext und 2 Absätzen ≥ 11,8 mm (gut 2 Zeilen) Luft, auch für Texte mit breiteren Zeichen.
+  Die Höhe springt in ganzen Zeilen (~100 Zeichen pro Zeile), darum ändert z. B. 450 statt 500 nichts.
+- **Grenzen der Garantie:** Zeichengrenzen begrenzen keine Zeilen. Viele Absätze/Zeilenumbrüche (ab 3 Absätzen
+  je Text), sehr lange Namen oder Zusatzfelder (eigene Regeln der Lehrenden) können über die halbe Seite gehen.
+  Es gibt keine Prüfung der Druckhöhe (siehe Offen).
+
+### Tests (Stufe 5), Scratchpad, 05.12.2026
+- Die alten Testseiten waren nicht mehr im Scratchpad (neue Session); neu mit **DevTools-Protokoll** statt
+  `--dump-dom`: `cdp.mjs` (Headless Chrome mit `--remote-debugging-port`, Node 22 hat WebSocket eingebaut),
+  `baue-datei.mjs` (baut die Datei für Studierende mit `baueStudierendenDatei` in Node per `vm`),
+  `ausfuellen.mjs` (Testdaten), `messe.py` (PyMuPDF: Inhaltsende in mm, weiße Flächen ignoriert).
+- `drucktest.mjs` (Chrome, `Page.printToPDF` mit `preferCSSPageSize`) und `drucktest-firefox.mjs` (Firefox 161
+  headless über **WebDriver BiDi** `browsingContext.print`, Ränder wie @page): Ergebnisse siehe Tabelle oben.
+- `test-stufe5.mjs` 78 Prüfungen bestanden: Hinweis/aria-describedby, Fehlerfall ohne Druck (Fokus, Titel
+  „Fehler:“), Druckansicht/Inhalt/Überschriften/Tabelle, print einmal, Ansage, Titel und afterprint, Verwerfen
+  bei Text/Auswahl/Person entfernen, Maximum ändert nichts, Absätze/Umbrüche, ohne Titel, Einzelarbeit ohne
+  Benotung, Zusatzfeld, Sichtbarkeit am Bildschirm und im Druck (`Emulation.setEmulatedMedia`), App-Vorschau
+  (index.html per file://, fetch per `Page.addScriptToEvaluateOnNewDocument` gestubbt): h4/h5, Titel bleibt,
+  Editor im Druck unsichtbar, App-PDF 1 Seite, 136,7 mm.
+- `test-pages.mjs` 11 Prüfungen gegen GitHub Pages (Stand Stufe 4) und lokal gegen den neuen Code: Regeln
+  geladen, keine JS-Fehler, Download echt in den Scratchpad, Datei per file:// startet.
+- Nu Html Checker: erzeugte Dateien (Standard, mit Zusatzfeld), DOM-Abzüge mit Druckansicht (studierende,
+  Zusatzfeld, App) und index.html gültig, keine Warnungen. Kontraste der Druckfarben mit kontrast.py.
+- **Achtung Testtechnik:** Ein per JS ausgelöstes `click()` setzt in Chrome keinen Fokus. Vor `printToPDF` die
+  Medien-Emulation zurücksetzen (`media: ''`), sonst druckt Chrome mit den Bildschirmregeln (9 Seiten Letter).
+  Hängt ein Headless-Chrome noch auf dem Port, antwortet der neue nicht: vorher `pkill -f scratchpad/profil-`.
+- `/barrierefreiheit-pruefen`: keine Verstöße, 4 Hinweise (siehe Offen).
+
 ## Werkzeuge
 
 ### Hook: Nu Html Checker
@@ -503,9 +583,13 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   Der Name war vorher eine Weiterleitung auf das private Repo `Davidxlhr/old_projects`
   (alter Prototyp). Der User hat bestätigt, den Namen neu zu vergeben. `old_projects`
   bleibt unverändert.
-- **StackBlitz:** https://stackblitz.com/github/Davidxlhr/expose-check
-  Funktioniert erst, wenn der erste Push durch ist. Noch einmal im Browser prüfen, ob
-  StackBlitz das Projekt ohne package.json als statische Seite ausliefert.
+- **GitHub Pages (öffentliche App):** https://davidxlhr.github.io/expose-check/
+  Seit Stufe 5, eingerichtet per `gh api -X POST repos/Davidxlhr/expose-check/pages` mit
+  `build_type=legacy`, Quelle `main`, Ordner `/`, HTTPS erzwungen. Kein Build: `.nojekyll` im Repo, die
+  Dateien werden unverändert ausgeliefert (geprüft: alle 10 Dateien byte-gleich, richtige MIME-Typen).
+  Jeder Push auf main aktualisiert die Seite nach etwa einer Minute (Status: `gh api repos/Davidxlhr/expose-check/pages --jq .status`).
+- StackBlitz (bis Stufe 4) ging nicht: Vorschau blieb bei „Booting WebContainer“/„Starting dev server“ hängen,
+  vermutlich weil es keine package.json gibt. npm soll nicht ins Projekt (Entscheidung User).
 
 ## Entscheidungen
 
@@ -548,11 +632,19 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
 | 05.12.2026 | Eigener Statusbereich `#editor-statusmeldung` | Formular und Editor leeren ihren Bereich vor jeder Ansage, sonst überschreiben sie sich |
 | 05.12.2026 | Laden von data/regeln.json in app.js, Prüfen und Anzeigen im Editor | editor.js bleibt ohne fetch und testbar; B20 |
 | 05.12.2026 | **Klassische Skripte bestätigt (Stufe 4):** pruefung.js/formular.js werden unverändert als `<script>` eingebettet und laufen per Doppelklick | Mit Modulen bräuchte die Datei import zwischen den Teilen; Module laden unter file:// nicht, inline müssten sie umgeschrieben werden |
-| 05.12.2026 | Quelltexte holt export.js beim Klick per fetch von der App (kein Build, keine eingebaute Kopie) | eine Quelle, keine veraltete Kopie; CSS lässt sich unter file:// auch nicht über `cssRules` lesen. Folge: Download nur über HTTP (StackBlitz/Server), unter file:// verständliche Meldung |
+| 05.12.2026 | Quelltexte holt export.js beim Klick per fetch von der App (kein Build, keine eingebaute Kopie) | eine Quelle, keine veraltete Kopie; CSS lässt sich unter file:// auch nicht über `cssRules` lesen. Folge: Download nur über HTTP (GitHub Pages/Server), unter file:// verständliche Meldung |
 | 05.12.2026 | Regelsatz als JSON-Datenblock, Startskript per `toString()` aus export.js | Datenblock lässt sich prüfen (Datei beschädigt?); Startskript bleibt echter, lesbarer Code |
 | 05.12.2026 | Download-Knopf im Editor (editor.js), Bauen in export.js | dieselbe Fehlerübersicht wie beim Export ohne doppelten Code |
 | 05.12.2026 | Ganzer Regelsatz in der Datei, auch abgeschaltete Regeln | gleich wie der Export; formular.js ignoriert inaktive Regeln |
 | 05.12.2026 | Editor-Fehler „Fehler bei „<Regel>“: …“, Meldungen gekürzt | Wunsch User (vorher „Fehler im Feld <Label> der Regel „…“: …“ zu lang) |
+| 05.12.2026 | GitHub Pages statt StackBlitz, Auslieferung aus main ohne Build (`.nojekyll`) | Vorgabe User (StackBlitz hängt ohne package.json, kein npm) |
+| 05.12.2026 | Druckansicht als eigenes `article` im DOM, am Bildschirm ausgeblendet; druck.css blendet beim Drucken alles andere per `:has()` aus | sauber semantisch (Überschriften, dl, table) statt das Formular umzustylen; derselbe Code für App-Vorschau und Datei |
+| 05.12.2026 | Druckansicht wird bei jeder Änderung der Angaben verworfen | nie ein veraltetes oder ungültiges Exposé drucken (Strg+P danach druckt den Hinweis „noch kein Exposé“) |
+| 05.12.2026 | Problem und Zweck je 400 Zeichen (vorher 700), Projekttitel 150 bleibt | Drucktest: 700 ergibt 168 mm, 400 lässt bei Fließtext und 2 Absätzen ≥ 11,8 mm Luft bis 148,5 mm (Chrome und Firefox) |
+| 05.12.2026 | Druckschrift Arial 10 pt in pt/mm statt system-ui | gleiche Zeichenbreiten auf allen Systemen, sonst wäre die Länge nicht vorhersagbar; 10 pt nicht kleiner, um mehr Text unterzubringen |
+| 05.12.2026 | Personen als Tabelle, Eckdaten als dl in einer Zeile, Datum „Erstellt am“ | kompakt (halbe Seite), semantisch; Datum hilft bei der Abgabe |
+| 05.12.2026 | Benotung nur bei Gruppenarbeit drucken | Offen-Punkt aus Stufe 2 (notenform bleibt bei Einzelarbeit in den Angaben) |
+| 05.12.2026 | Seitentitel während des Druckens „Exposé – <Projekttitel>“ (nur Datei für Studierende) | Browser schlagen ihn als PDF-Dateinamen vor |
 
 ## Stand
 
@@ -584,6 +676,11 @@ Import/Ladefehler/Export-Texte kürzer). Neu `js/export.js`, Abschnitt „Datei 
 app.js verbindet beide, CSS für die Seite der Datei (formular.css) und die Fehlermeldung (editor.css).
 Tests und Skill siehe oben.
 
+**Stufe 5 (Druckansicht + GitHub Pages), 05.12.2026: erledigt.**
+GitHub Pages eingerichtet und geprüft (Stand Stufe 4), `.nojekyll`, StackBlitz-Texte in app.js/export.js ersetzt.
+Druckansicht in formular.js, formular.css (Bildschirm aus), druck.css (Layout, ½ A4). `data/regeln.json`:
+Problem und Zweck max 400. Tests und Skill siehe „Druckansicht (Stufe 5)“.
+
 **Stufe 3 (Regel-Editor), 05.12.2026: erledigt.**
 Vorher drei Korrekturen: Titel „Web Technologie – WS 2026“ und Herkunftsangaben in
 `data/regeln.json` wörtlich vom User; Feldfehler „Fehler im Feld …“; Übersicht „n Fehlerstellen“.
@@ -598,9 +695,17 @@ aria-labelledby am Formular „Neue Regel“.
   Firefox (auch per Doppelklick-Datei, sobald export.js existiert), VoiceOver/NVDA: Ansage der
   Fehlertexte an der Radiogruppe (fieldset-Beschreibung wird nicht überall vorgelesen) und
   der Fehlerübersicht, 200 % Zoom der Prüfliste.
-- **Druck-Stufe:** Absenden ohne Fehler zeigt nur „Alle verbindlichen Vorgaben sind erfüllt.“;
-  hier kommt später die Druckansicht. Entwurf-Bereich, Fehlerübersicht, Prüfung und Knöpfe in
-  druck.css ausblenden.
+- **Von Hand testen (Stufe 5):** echter Druckdialog in Chrome und Firefox („Als PDF speichern“, Ränder „Standard“,
+  Kopf-/Fußzeilen aus/an), vorgeschlagener Dateiname, Strg+P vor dem Erzeugen (Hinweis), Druck aus der App-Vorschau;
+  GitHub Pages nach dem Push mit dem neuen Code öffnen (Stand der Prüfung war Stufe 4).
+  Screenreader: Die Ansage „Alle verbindlichen Vorgaben sind erfüllt …“ kommt in Chrome erst nach dem Schließen des
+  Druckdialogs (print() hält Skripte an); prüfen, ob sie dann vorgelesen wird.
+- **Druckhöhe nicht garantiert (Stufe 5, beim User nachfragen):** Viele Zeilenumbrüche, sehr lange Namen oder
+  Zusatzfelder können über ½ A4 gehen. Möglich wäre eine Prüfung der Druckhöhe beim Absenden (Exposé unsichtbar
+  in Druckbreite rendern und messen) oder ein Hinweis im Editor bei Zusatzfeldern. Nicht gebaut, weil es eine
+  Sperre wäre, die in keiner Regel steht.
+- Tagged PDF: Überschriften im PDF beginnen bei h2 (studierende), weil h1 im article eine Nu-Warnung gibt.
+- Am Bildschirm sieht man das Exposé nur in der Druckvorschau des Browsers. Falls gewünscht: sichtbare Vorschau.
 - **B10/Gruppengröße:** Die Meldung kommt aus dem Regelsatz („Eine Gruppe besteht aus 2 bis 3
   Personen …“) und nennt nicht, welche Person zu viel ist. Steht in der Prüfung (Ist: 4 Personen)
   und im Lade-Hinweis. Der Editor schlägt für neue Regeln Meldungen vor; für die Gruppengröße
@@ -614,8 +719,8 @@ aria-labelledby am Formular „Neue Regel“.
   einen Parameter `anzahl`; bis zur Antwort lehnt pruefeRegelsatz den Platzhalter ab.
   (2) Projekttitel ist im Standard-Regelsatz keine Pflichtangabe, nur längenbegrenzt. Absicht?
   (3) Die Frist 06.11.2026 ist heute (05.12.2026) schon vorbei, Studierende sähen sofort den Hinweis.
-- **Druck/PDF-Stufe:** `notenform` bleibt bei Einzelarbeit in den Angaben (Entscheidung User:
-  nie ungefragt löschen). Beim PDF nicht ausgeben, wenn keine Gruppenarbeit.
+- **Erledigt in Stufe 5:** `notenform` bleibt bei Einzelarbeit in den Angaben (Entscheidung User:
+  nie ungefragt löschen), die Druckansicht gibt sie nur bei Gruppenarbeit aus.
 - **Erledigt in Stufe 3:** Pflichtangabe auf `notenform` sollte immer `bedingung: "gruppe"` haben,
   sonst ist bei Einzelarbeit ein verstecktes Feld Pflicht. Editor-IDs dürfen nicht mit den
   Formular-IDs kollidieren (`problem`, `zweck`, `projekttitel`, `person-…`, `zusatz-…`,
@@ -627,14 +732,14 @@ aria-labelledby am Formular „Neue Regel“.
   Stufe (prüft also etwas mehr). Unkritisch.
 
 - **Erledigt in Stufe 3 (verständliche Meldung + Import geht):** fetch unter file://. `app.js` lädt `data/regeln.json` per fetch. Das klappt nur,
-  wenn `index.html` über HTTP läuft (StackBlitz oder lokaler Server). Per Doppelklick
+  wenn `index.html` über HTTP läuft (GitHub Pages oder lokaler Server). Per Doppelklick
   blockieren Chrome und Firefox den fetch. Beim Anlegen von `regeln.json` entscheiden,
-  ob es eine verständliche Fehlermeldung (B12) mit Hinweis auf StackBlitz gibt und ob
+  ob es eine verständliche Fehlermeldung (B12) mit Hinweis auf die Online-Adresse gibt und ob
   die Lehrenden-App überhaupt per Doppelklick gehen muss.
 - Die Studierenden-Datei entsteht erst zur Laufzeit im Browser. Der Hook sieht sie nicht. **Seit
   Stufe 4:** Beispieldateien im Scratchpad erzeugen (`test-export.html` → `baue_dateien.py`) und mit
   `nu-html-check.sh` prüfen. Bei jeder Änderung an formular.js/CSS wiederholen.
-- StackBlitz-Link nach dem ersten Push einmal öffnen und prüfen.
+- Erledigt in Stufe 5: StackBlitz ging nicht, ersetzt durch GitHub Pages (geprüft, siehe Repo und Links).
 - Optional: Der Nu Html Checker kann auch CSS prüfen (`--css`), bisher nicht eingerichtet.
 - **Von Hand testen (Stufe 3):** echter Export/Import in Chrome und Firefox (Download-Dialog,
   Dateiauswahl), `input type="date"` mit Tastatur in beiden Browsern, VoiceOver/NVDA: summary der
@@ -642,7 +747,7 @@ aria-labelledby am Formular „Neue Regel“.
   Ladefehlers direkt nach dem Laden der Seite (manche Screenreader lesen Statusmeldungen so früh
   nicht vor; der Text steht aber sichtbar oben im Editor).
 - Editor: Bei sehr vielen Regeln wäre „Alle aufklappen/zuklappen“ praktisch (nicht gebaut).
-- **Von Hand testen (Stufe 4):** echten Download in Chrome und Firefox über StackBlitz, die Datei per
+- **Von Hand testen (Stufe 4, vom User erledigt):** echten Download in Chrome und Firefox, die Datei per
   Doppelklick öffnen (auch ohne Netz), darin Entwurf speichern/laden und „Exposé erzeugen“; Screenreader:
   Meldung „Die Datei ist beschädigt“ beim Öffnen (kein Fokus gesetzt, steht als h1 oben).
 - **Einschränkung:** Per Doppelklick geöffnete App kann die Datei für Studierende nicht erstellen (fetch

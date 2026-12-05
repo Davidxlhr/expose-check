@@ -1,5 +1,189 @@
 /*
  * druck.css – Druckansicht: Das ausgefüllte Exposé wird über die
  * Druckfunktion des Browsers als PDF gespeichert.
- * Wird mit media="print" eingebunden.
+ * Wird mit media="print" eingebunden (App) bzw. als <style media="print">
+ * in die Datei für die Studierenden eingebettet (export.js).
+ *
+ * Gedruckt wird nur article.druckansicht, das formular.js nach einem
+ * erfolgreichen „Exposé erzeugen“ anlegt. Alles andere (Formular, Knöpfe,
+ * Prüfung, Entwurf, in der App der Editor) ist im Druck ausgeblendet.
+ * Gibt es noch kein Exposé, druckt die Datei für Studierende nur den Hinweis
+ * p.druck-leer. In der App wird ohne Exposé die Seite normal gedruckt.
+ *
+ * Vorgabe: höchstens eine halbe DIN-A4-Seite (148,5 mm ab Blattoberkante).
+ * Gemessen mit 3 Personen, Projekttitel, Problem und Zweck jeweils voll bis
+ * zur Zeichengrenze (Werte in data/regeln.json, siehe PROJEKTWISSEN.md).
+ * Darum feste Größen in pt/mm und Arial: Arial (bzw. das metrisch gleiche
+ * Liberation Sans) gibt es auf Windows, macOS und Linux mit denselben
+ * Zeichenbreiten, so bricht der Text überall gleich um. system-ui wäre auf
+ * jedem System eine andere Schrift mit anderer Länge.
+ * Farben: Text Schwarz auf Weiß 21:1, Rubrik #4d4d4d 8,5:1, Linien #6b6b6b 5,3:1.
  */
+
+@page {
+  size: A4 portrait;
+  margin: 15mm 18mm;
+}
+
+/* ---------- Nur das Exposé drucken ---------- */
+
+/* Alles, was weder das Exposé ist, noch darin liegt, noch es enthält, fällt weg */
+body:has(.druckansicht) :not(:has(.druckansicht), .druckansicht, .druckansicht *) {
+  display: none !important;
+}
+
+/* Die Behälter um das Exposé (main, div.expose, in der App die Spalten) ohne eigenes Layout */
+body:has(.druckansicht),
+body:has(.druckansicht) :has(.druckansicht) {
+  display: block !important;
+  position: static !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: #ffffff !important;
+}
+
+/* Noch kein Exposé erzeugt (nur Datei für Studierende): nur den Hinweis drucken */
+body:has(.druck-leer):not(:has(.druckansicht)) :not(:has(.druck-leer), .druck-leer, .druck-leer *) {
+  display: none !important;
+}
+
+body:has(.druck-leer):not(:has(.druckansicht)),
+body:has(.druck-leer):not(:has(.druckansicht)) :has(.druck-leer) {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  max-width: none !important;
+}
+
+.expose .druck-leer {
+  font: 11pt/1.4 Arial, Helvetica, "Liberation Sans", sans-serif;
+  color: #000000;
+}
+
+/* ---------- Layout des Exposés ---------- */
+
+.expose .druckansicht {
+  font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+  font-size: 10pt;
+  line-height: 1.3;
+  color: #000000;
+  background: #ffffff;
+}
+
+.expose .druckansicht p {
+  margin: 0;
+}
+
+/* Kopf: Rubrik (Regelsatz) und Projekttitel bzw. „Exposé“ */
+.expose .druckansicht .druck-kopf {
+  padding-bottom: 2mm;
+  border-bottom: 0.75pt solid #000000;
+}
+
+.expose .druckansicht .druck-rubrik {
+  font-size: 9pt;
+  color: #4d4d4d;
+}
+
+.expose .druckansicht .druck-titel {
+  margin: 0.5mm 0 0;
+  font-size: 12pt;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+/* Eckdaten in einer Zeile: „Arbeitsform: Gruppenarbeit  Benotung: Gruppennote  Erstellt am: …“ */
+.expose .druckansicht .druck-eckdaten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6mm;
+  margin: 2mm 0 0;
+}
+
+.expose .druckansicht .druck-eckdaten div {
+  display: flex;
+  gap: 0 1.5mm;
+}
+
+.expose .druckansicht .druck-eckdaten dt {
+  font-weight: 700;
+}
+
+.expose .druckansicht .druck-eckdaten dt::after {
+  content: ":";
+}
+
+.expose .druckansicht .druck-eckdaten dd {
+  margin: 0;
+}
+
+/* Personen als Tabelle */
+.expose .druckansicht .druck-personen {
+  width: 100%;
+  margin: 2.5mm 0 0;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+}
+
+.expose .druckansicht .druck-personen caption {
+  margin-bottom: 0.5mm;
+  font-size: 10pt;
+  font-weight: 700;
+  text-align: left;
+}
+
+.expose .druckansicht .druck-personen th,
+.expose .druckansicht .druck-personen td {
+  padding: 0.6mm 2mm 0.6mm 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 0.5pt solid #6b6b6b;
+}
+
+.expose .druckansicht .druck-personen th {
+  font-weight: 700;
+  border-bottom-color: #000000;
+}
+
+.expose .druckansicht .druck-personen th:nth-child(1) {
+  width: 36%;
+}
+
+.expose .druckansicht .druck-personen th:nth-child(2) {
+  width: 16%;
+}
+
+/* Problem, Zweck, Zusatzfelder */
+.expose .druckansicht .druck-abschnitt {
+  margin: 2.5mm 0 0;
+}
+
+.expose .druckansicht .druck-abschnitt > :is(h2, h3, h4, h5, h6) {
+  margin: 0 0 0.5mm;
+  font-size: 10pt;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+/* Zeilenumbrüche aus dem Textfeld bleiben erhalten; Leerzeilen trennen Absätze */
+.expose .druckansicht .druck-text {
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.expose .druckansicht .druck-text + .druck-text {
+  margin-top: 1.3mm;
+}
+
+/* Nichts mitten in einer Zeile der Tabelle oder direkt nach einer Überschrift trennen */
+.expose .druckansicht tr {
+  break-inside: avoid;
+}
+
+.expose .druckansicht .druck-abschnitt > :is(h2, h3, h4, h5, h6) {
+  break-after: avoid;
+}

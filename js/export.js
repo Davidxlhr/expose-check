@@ -17,7 +17,7 @@
  *
  * Die Quelltexte holt export.js beim Klick per fetch vom Server der App,
  * genau die Dateien, die auch die App benutzt (kein Build, keine Kopie, die
- * veralten kann). Das geht nur über HTTP (StackBlitz, lokaler Server), wie
+ * veralten kann). Das geht nur über HTTP (GitHub Pages, lokaler Server), wie
  * schon das Laden von data/regeln.json. Unter file:// kommt eine verständliche
  * Meldung.
  *
@@ -271,7 +271,7 @@
     }, function () {
       throw new Error(global.location.protocol === 'file:'
         ? 'Die App wurde direkt als Datei geöffnet. So darf der Browser die Teile nicht lesen, die in die Datei ' +
-          'gehören. Öffnen Sie die App über StackBlitz oder einen Webserver.'
+          'gehören. Öffnen Sie die App unter https://davidxlhr.github.io/expose-check/ oder über einen Webserver.'
         : 'Die App ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.');
     }).then(function (text) {
       // manche Server liefern statt einer fehlenden Datei eine HTML-Seite

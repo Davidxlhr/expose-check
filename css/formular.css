@@ -442,6 +442,20 @@
 .expose .pruefpunkt--hinweis { --farbe: var(--orange); }
 .expose .pruefpunkt--entfaellt { --farbe: var(--grau); }
 
+/* ---------- Druckansicht ---------- */
+
+/*
+ * Das Exposé für den Druck (article.druckansicht) und der Hinweis „noch kein
+ * Exposé erzeugt“ erscheinen nur im Druck (Layout in druck.css). Am
+ * Bildschirm sind sie ausgeblendet und damit auch für Screenreader nicht da.
+ */
+@media screen {
+  .expose .druckansicht,
+  .expose .druck-leer {
+    display: none;
+  }
+}
+
 /* Hohe Kontraste (Windows): Farben fallen weg, Balken bleibt sichtbar */
 @media (forced-colors: active) {
   .expose .fortschritt-balken {

@@ -23,6 +23,13 @@
  *   - Prüfübersicht „Prüfung“ unter dem Formular, ohne Live-Region
  *   - Fehler am Feld erst nach „Exposé erzeugen“ (abgesendet), Absatz <feld-id>-fehler
  *   - Fehlerübersicht über dem Formular, wenn abgesendet und kannErzeugen false
+ *
+ * Druckansicht (Stufe 5): Passt beim Absenden alles, entsteht am Ende von
+ * div.expose ein article.druckansicht mit dem Exposé (nur die Angaben, ohne
+ * Formular), danach öffnet window.print() den Druckdialog. Am Bildschirm ist
+ * der Artikel ausgeblendet (formular.css), beim Drucken alles andere
+ * (druck.css). Ändert sich danach eine Angabe, wird er verworfen, damit nie
+ * ein veraltetes Exposé gedruckt wird.
  */
 (function (global) {
   'use strict';
@@ -435,15 +442,36 @@
       });
       teile.absendenMeldung = el('p', { id: 'absenden-meldung', class: 'erfolg' });
       formular.append(el('div', { class: 'absenden' }, [
-        el('button', { type: 'submit', class: 'knopf-haupt', text: 'Exposé erzeugen' }),
+        // Vorher sagen, was passiert und was im Druckdialog zu wählen ist (B16)
+        el('p', {
+          id: 'absenden-hinweis',
+          class: 'hinweis',
+          text: 'Prüft Ihre Angaben. Passt alles, öffnet sich die Druckfunktion Ihres Browsers. ' +
+            'Wählen Sie dort als Ziel „Als PDF speichern“.'
+        }),
+        el('button', {
+          type: 'submit',
+          class: 'knopf-haupt',
+          'aria-describedby': 'absenden-hinweis',
+          text: 'Exposé erzeugen'
+        }),
         teile.absendenMeldung
       ]));
 
       teile.formular = formular;
       teile.benotung = formular.querySelector('[data-gruppe="notenform"]');
+      teile.druck = null; // Druckansicht gibt es erst nach erfolgreichem Absenden
       // Reihenfolge: Kopf, Entwurf, (Fehlerübersicht, nur bei Bedarf), Formular, Prüfung
       fehleruebersicht();
       inhalt.replaceChildren(kopf, entwurfBereich(), formular, pruefBereich());
+      if (modus === 'studierende') {
+        // Nur im Druck sichtbar, wenn jemand die Seite druckt, bevor ein Exposé erzeugt ist (druck.css)
+        inhalt.append(el('p', {
+          class: 'druck-leer',
+          text: 'Es wurde noch kein Exposé erzeugt. Klicken Sie im Formular auf „Exposé erzeugen“ und wählen ' +
+            'Sie im Druckdialog „Als PDF speichern“.'
+        }));
+      }
       aktualisiereZustand();
     }
 
@@ -938,6 +966,12 @@
     /* ---------------- Verhalten ---------------- */
 
     function pruefen() {
+      // Angaben geändert, seit das Exposé erzeugt wurde: nicht mehr drucken, Meldung passt nicht mehr
+      if (teile.druck && teile.druckStand !== JSON.stringify(zustand.angaben)) {
+        teile.druck.remove();
+        teile.druck = null;
+        teile.absendenMeldung.textContent = '';
+      }
       zustand.ergebnis = global.pruefeExpose(zustand.regelsatz, zustand.angaben, {
         heute: new Date(),
         abgesendet: zustand.abgesendet
@@ -1240,7 +1274,8 @@
     /**
      * „Exposé erzeugen“: ab jetzt Fehler am Feld. Fehlt etwas, erscheint die
      * Fehlerübersicht und bekommt den Fokus (B11). Hinweise blockieren nicht.
-     * Druckansicht/PDF folgen in einer späteren Stufe, bis dahin nur eine Meldung.
+     * Passt alles: Druckansicht erzeugen, Meldung zeigen und ansagen, dann den
+     * Druckdialog des Browsers öffnen. Der Fokus bleibt auf dem Knopf.
      */
     function beiAbsenden(ereignis) {
       ereignis.preventDefault();
@@ -1250,6 +1285,13 @@
         teile.uebersichtTitel.focus();
         return;
       }
+      if (teile.druck) {
+        teile.druck.remove();
+      }
+      teile.druck = druckansicht();
+      teile.druckStand = JSON.stringify(zustand.angaben);
+      inhalt.append(teile.druck);
+
       const hinweise = zustand.ergebnis.zusammenfassung.hinweise;
       let text = 'Alle verbindlichen Vorgaben sind erfüllt.';
       if (hinweise > 0) {
@@ -1257,8 +1299,139 @@
           ? ' Bitte beachten Sie den Hinweis in der Prüfung.'
           : ' Bitte beachten Sie die ' + hinweise + ' Hinweise in der Prüfung.';
       }
+      text += ' Wählen Sie im Druckdialog „Als PDF speichern“. Hat er sich nicht geöffnet, klicken Sie erneut ' +
+        'auf „Exposé erzeugen“.';
       teile.absendenMeldung.textContent = text;
       ansagen(text);
+      drucken();
+    }
+
+    /**
+     * Öffnet den Druckdialog. Im Modus studierende schlägt der Seitentitel den
+     * Namen der PDF-Datei vor; er gilt nur während des Druckens (afterprint,
+     * spätestens die nächste Prüfung setzt ihn zurück).
+     */
+    function drucken() {
+      if (typeof global.print !== 'function') {
+        return;
+      }
+      if (modus === 'studierende') {
+        document.title = pdfTitel();
+        global.addEventListener('afterprint', aktualisiereTitel, { once: true });
+      }
+      global.print();
+    }
+
+    /** „Exposé – <Projekttitel>“, ohne Projekttitel mit den Namen */
+    function pdfTitel() {
+      const a = zustand.angaben;
+      const namen = a.personen.map(function (p) { return p.name.trim(); }).filter(Boolean);
+      return 'Exposé – ' + (a.projekttitel.trim() || namen.join(', ') || zustand.regelsatz.titel);
+    }
+
+    /* ---------------- Druckansicht ---------------- */
+
+    /**
+     * Das Exposé für den Druck, nur aus den Angaben, in einheitlichem Layout
+     * (druck.css): Kopf mit Regelsatz und Projekttitel (falls vorhanden),
+     * Eckdaten (Arbeitsform, bei Gruppen die Benotung, Datum), Tabelle der
+     * Personen (Name, Matrikelnummer, Theorieschwerpunkt), dann Problem, Zweck
+     * und die Zusatzfelder. Zeilenumbrüche bleiben erhalten (druckText).
+     * Überschriften folgen der Ebene des Formulars (studierende h2/h3).
+     */
+    function druckansicht() {
+      const a = zustand.angaben;
+      const rs = zustand.regelsatz;
+      const titel = a.projekttitel.trim();
+
+      const artikel = el('article', {
+        class: 'druckansicht',
+        'aria-labelledby': 'druck-titel'
+      }, [
+        el('header', { class: 'druck-kopf' }, [
+          el('p', { class: 'druck-rubrik', text: titel ? 'Exposé · ' + rs.titel : rs.titel }),
+          ueberschrift(1, { id: 'druck-titel', class: 'druck-titel', text: titel || 'Exposé' })
+        ]),
+        druckEckdaten(),
+        druckPersonen()
+      ]);
+
+      const abschnitte = [
+        druckAbschnitt(beschriftung('problem'), a.problem),
+        druckAbschnitt(beschriftung('zweck'), a.zweck)
+      ];
+      zusatzfelder().forEach(function (z) {
+        abschnitte.push(druckAbschnitt(z.label, a.zusatzfelder[z.id] || ''));
+      });
+      abschnitte.filter(Boolean).forEach(function (abschnitt) { artikel.append(abschnitt); });
+      return artikel;
+    }
+
+    /** Beschreibungsliste in einer Zeile: Arbeitsform, Benotung (nur Gruppe), Erstellt am */
+    function druckEckdaten() {
+      const a = zustand.angaben;
+      const eintraege = [];
+      const ARBEITSFORMEN = { einzel: 'Einzelarbeit', gruppe: 'Gruppenarbeit' };
+      const NOTENFORMEN = { gruppennote: 'Gruppennote', einzelnoten: 'Einzelnoten' };
+      if (ARBEITSFORMEN[a.arbeitsform]) {
+        eintraege.push([beschriftung('arbeitsform'), ARBEITSFORMEN[a.arbeitsform]]);
+      }
+      // Benotung nur bei Gruppenarbeit (bei Einzelarbeit kann sie noch in den Angaben stehen)
+      if (istGruppe() && NOTENFORMEN[a.notenform]) {
+        eintraege.push([beschriftung('notenform'), NOTENFORMEN[a.notenform]]);
+      }
+      const heute = new Date();
+      const zeit = el('time', {
+        datetime: isoDatum(heute),
+        text: zweistellig(heute.getDate()) + '.' + zweistellig(heute.getMonth() + 1) + '.' + heute.getFullYear()
+      });
+      eintraege.push(['Erstellt am', zeit]);
+
+      return el('dl', { class: 'druck-eckdaten' }, eintraege.map(function (e) {
+        return el('div', {}, [el('dt', { text: e[0] }), el('dd', {}, [e[1]])]);
+      }));
+    }
+
+    /** Tabelle mit einer Zeile je Person; Spaltenköpfe mit scope="col" */
+    function druckPersonen() {
+      const personen = zustand.angaben.personen;
+      const kopf = el('tr', {}, ['person.name', 'person.matrikelnummer', 'person.schwerpunkt'].map(function (feld) {
+        return el('th', { scope: 'col', text: beschriftung(feld) });
+      }));
+      const zeilen = personen.map(function (p) {
+        const schwerpunkt = zustand.regelsatz.schwerpunkte.filter(function (s) { return s.nr === p.schwerpunkt; })[0];
+        return el('tr', {}, [
+          el('td', { text: p.name.trim() || 'keine Angabe' }),
+          el('td', { text: p.matrikelnummer.trim() || 'keine Angabe' }),
+          el('td', { text: schwerpunkt ? schwerpunkt.nr + ': ' + schwerpunkt.titel : 'keine Angabe' })
+        ]);
+      });
+      return el('table', { class: 'druck-personen' }, [
+        el('caption', { text: personen.length === 1 ? 'Person' : 'Personen' }),
+        el('thead', {}, [kopf]),
+        el('tbody', {}, zeilen)
+      ]);
+    }
+
+    /** Abschnitt mit Überschrift und Text; leere Texte (optionale Felder) fallen weg */
+    function druckAbschnitt(titel, text) {
+      const absaetze = druckText(text);
+      if (absaetze.length === 0) {
+        return null;
+      }
+      return el('section', { class: 'druck-abschnitt' }, [ueberschrift(2, { text: titel })].concat(absaetze));
+    }
+
+    /**
+     * Text → Absätze: Leerzeilen trennen Absätze (eigenes p), einfache
+     * Zeilenumbrüche bleiben im Absatz stehen (white-space: pre-line in druck.css).
+     */
+    function druckText(text) {
+      return String(text).trim().split(/\n[ \t]*\n\s*/).filter(function (absatz) {
+        return absatz.trim() !== '';
+      }).map(function (absatz) {
+        return el('p', { class: 'druck-text', text: absatz.replace(/[ \t]+$/gm, '') });
+      });
     }
 
     /**

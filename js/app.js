@@ -3,7 +3,7 @@
  * die Vorschau des Exposé-Formulars auf dem Stand des Editors und verbindet
  * den Knopf „Datei für Studierende herunterladen“ mit export.js.
  * Lädt data/regeln.json per fetch (B20: in der App fetch, nie XMLHttpRequest).
- * fetch geht nur über HTTP (lokaler Server oder StackBlitz), nicht per
+ * fetch geht nur über HTTP (GitHub Pages oder lokaler Server), nicht per
  * Doppelklick. Dann erklärt der Editor den Grund, und Importieren geht trotzdem.
  */
 'use strict';
@@ -24,7 +24,7 @@
     } catch (fehler) {
       if (window.location.protocol === 'file:') {
         throw ladefehler('Die App wurde direkt als Datei geöffnet. So darf der Browser data/regeln.json ' +
-          'nicht lesen. Öffnen Sie die App über StackBlitz oder einen Webserver.');
+          'nicht lesen. Öffnen Sie die App unter https://davidxlhr.github.io/expose-check/ oder über einen Webserver.');
       }
       throw ladefehler('Die App ist nicht erreichbar. Prüfen Sie die Verbindung und laden Sie die Seite neu.');
     }
