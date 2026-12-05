@@ -5,6 +5,10 @@
  *   Text #1a1a1a / Weiß 17,4:1   Hinweis #4d4d4d / Weiß 8,5:1
  *   Rahmen #6b6b6b / Weiß 5,3:1  Fokus #0b57d0 / Weiß 6,4:1
  *   Warnrot #b3261e / Weiß 6,5:1 Weiß / Blau #0b57d0 6,4:1
+ * Prüfübersicht (Text und Symbol, zusätzlich zum Statuswort, B14):
+ *   erfüllt Grün #19692c 6,8:1   offen #1a1a1a 17,4:1   verletzt #b3261e 6,5:1
+ *   Hinweis Orange #a04b00 6,0:1 entfällt Grau #6b6b6b 5,3:1
+ * Fortschritt: Rahmen #6b6b6b 5,3:1, Füllung #0b57d0 6,4:1 gegen Weiß (B15, ≥ 3:1)
  */
 
 /* Nur für Screenreader sichtbar (z. B. Statusbereich) */
@@ -31,6 +35,9 @@
   --flaeche: #f2f2f2;
   --flaeche-hover: #e0e0e0;
   --hintergrund: #ffffff;
+  --gruen: #19692c;
+  --orange: #a04b00;
+  --grau: #6b6b6b;
 
   max-width: 46rem;
   color: var(--text);
@@ -212,4 +219,220 @@
 .expose select:focus {
   outline: 3px solid var(--fokus);
   outline-offset: 2px;
+}
+
+/* ---------- Links ---------- */
+
+.expose a {
+  color: var(--fokus);
+}
+
+/* ---------- Meldungen ---------- */
+
+/* Erfolg (Entwurf gespeichert/geladen, alle Vorgaben erfüllt); leer = unsichtbar */
+.expose .erfolg {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
+.expose .erfolg:empty,
+.expose .entwurf-hinweise:empty {
+  display: none;
+}
+
+/* ---------- Fehler am Feld (B9): Text mit „Fehler:“, Farbe und Balken nur zusätzlich ---------- */
+
+.expose .fehlertext {
+  margin: 0 0 0.5rem;
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+.expose .feld:has(> .fehlertext),
+.expose .auswahlgruppe:has(> .fehlertext),
+.expose .personen:has(> .fehlertext) {
+  border-left: 4px solid var(--warnung);
+  padding-left: 0.75rem;
+}
+
+.expose input[aria-invalid="true"]:not([type="file"]),
+.expose textarea[aria-invalid="true"],
+.expose select[aria-invalid="true"] {
+  border-color: var(--warnung);
+  border-width: 3px;
+}
+
+/* ---------- Fehlerübersicht (B11) ---------- */
+
+.expose .fehleruebersicht {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 4px solid var(--warnung);
+  border-radius: 4px;
+}
+
+.expose .fehleruebersicht > :first-child {
+  margin-top: 0;
+}
+
+/* bekommt per Skript den Fokus: auch dann sichtbar, wenn zuletzt die Maus benutzt wurde */
+.expose .fehleruebersicht [tabindex="-1"]:focus {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.expose .fehlerliste {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.expose .fehlerliste li {
+  margin: 0.5rem 0;
+}
+
+.expose .fehlerliste a {
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+/* ---------- Entwurf ---------- */
+
+.expose .entwurf {
+  margin: 1.5rem 0;
+  padding: 0 1rem 1rem;
+  border: 1px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+.expose .entwurf p {
+  margin: 0 0 0.75rem;
+}
+
+.expose .entwurf .feld {
+  margin: 1rem 0 0;
+}
+
+.expose .entwurf .hinweis {
+  margin-bottom: 0.5rem;
+}
+
+.expose .entwurf .erfolg {
+  margin: 0.75rem 0 0;
+}
+
+/* Natives Dateifeld: Knopf mindestens 44 px hoch (B21), wie die anderen Knöpfe */
+.expose input[type="file"] {
+  max-width: 100%;
+  font: inherit;
+}
+
+.expose input[type="file"]::file-selector-button {
+  min-height: 2.75rem;
+  margin-right: 0.75rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--flaeche);
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.expose input[type="file"]:hover::file-selector-button {
+  background: var(--flaeche-hover);
+}
+
+.expose .entwurf-hinweise {
+  margin: 1rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--orange);
+}
+
+.expose .entwurf-hinweise ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+/* ---------- Prüfung: Fortschritt ---------- */
+
+.expose .pruefung {
+  margin: 2rem 0 1rem;
+}
+
+.expose .fortschritt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+/* Rahmen gehört zur Grafik: 5,3:1, Füllung 6,4:1 gegen Weiß (B15) */
+.expose .fortschritt-balken {
+  display: block;
+  flex: 1 1 12rem;
+  max-width: 24rem;
+  height: 1.5rem;
+  box-sizing: border-box;
+  border: 2px solid var(--rahmen);
+  background: var(--hintergrund);
+}
+
+.expose .fortschritt-fuellung {
+  fill: var(--fokus);
+}
+
+.expose .fortschritt-text {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ---------- Prüfung: Liste ---------- */
+
+.expose .pruefliste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expose .pruefpunkt {
+  display: grid;
+  grid-template-columns: 1.5rem 5.5rem 1fr;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--farbe, var(--rahmen));
+  border-bottom: 1px solid var(--flaeche-hover);
+}
+
+.expose .pruefpunkt-symbol,
+.expose .pruefpunkt-status {
+  color: var(--farbe, var(--text));
+  font-weight: 700;
+}
+
+.expose .pruefpunkt-symbol {
+  text-align: center;
+}
+
+.expose .pruefpunkt-details {
+  display: block;
+  color: var(--text-leise);
+}
+
+.expose .pruefpunkt--erfuellt { --farbe: var(--gruen); }
+.expose .pruefpunkt--offen { --farbe: var(--text); }
+.expose .pruefpunkt--verletzt { --farbe: var(--warnung); }
+.expose .pruefpunkt--hinweis { --farbe: var(--orange); }
+.expose .pruefpunkt--entfaellt { --farbe: var(--grau); }
+
+/* Hohe Kontraste (Windows): Farben fallen weg, Balken bleibt sichtbar */
+@media (forced-colors: active) {
+  .expose .fortschritt-balken {
+    border-color: CanvasText;
+  }
+
+  .expose .fortschritt-fuellung {
+    fill: CanvasText;
+  }
 }

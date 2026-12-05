@@ -120,9 +120,10 @@ Kommt später (noch **nicht** angelegt): Muster-PDF unter `assets/`.
 | Zusatzfelder | `zusatz-<id>` |
 
 Bei Radiogruppen steht in `felder` die ID der **ersten** Option (Linkziel der
-Fehlerübersicht). Das Formular erkennt die Gruppe darüber (`closest('fieldset')`), setzt
-`aria-invalid` an den Radios und hängt den Fehlertext per `aria-describedby` an das `fieldset`.
-Fehlertext-IDs der übrigen Felder: Vorschlag `<feld-id>-fehler`.
+Fehlerübersicht). Das Formular erkennt die Gruppe darüber (`closest('fieldset')`).
+**Umgesetzt (Teil 2):** `aria-invalid` sitzt **nicht** an den Radios (ARIA 1.2 erlaubt es dort
+nicht, der Nu Html Checker warnt), sondern am `fieldset role="radiogroup"`; der Fehlertext
+`<gruppe>-fehler` hängt per `aria-describedby` am `fieldset`. Übrige Felder: `<feld-id>-fehler`.
 
 ## Formular (Stufe 2, Teil 1)
 
@@ -136,11 +137,11 @@ Fehlertext-IDs der übrigen Felder: Vorschlag `<feld-id>-fehler`.
   Der Regelsatz wird kopiert, Änderungen am Objekt des Editors wirken erst über diesen Aufruf.
 - Zustand: `angaben` (Form wie pruefung.js, Start `leereAngaben()`), `abgesendet: false`,
   `ergebnis`. Jede Eingabe (auch Personen hinzufügen/entfernen, Arbeitsform) → `pruefeExpose`
-  mit `heute: new Date()` → `zeigeErgebnis(ergebnis)`. **`zeigeErgebnis` ist noch leer**
-  (Teil 2: Fehleranzeige, Prüfübersicht, Fortschritt, Entwurf).
+  mit `heute: new Date()` → `zeigeErgebnis(ergebnis)` (Teil 2, siehe unten). zeigeErgebnis
+  arbeitet immer vollständig (auch nach Neuaufbau), fasst aber nur an, was sich ändert.
 - Das HTML entsteht in einem eigenen `div.expose` im Wurzelelement (vorheriger Inhalt wie
   „Die Vorschau wird geladen …“ wird entfernt, ein Statusbereich als direktes Kind bleibt).
-- Absenden: nur `preventDefault()`.
+- Absenden: siehe Teil 2.
 
 ### Aufbau und IDs
 - Kopf: Überschrift „Exposé erstellen – <Titel>“, Erklärung, Pflichtfeld-Satz, PDF-Hinweis,
@@ -190,6 +191,87 @@ Fehlertext-IDs der übrigen Felder: Vorschlag `<feld-id>-fehler`.
   versehentlich noch eine Person löscht.
 - Zähler sofort sichtbar; Ansage „Problem: 650 von 700 Zeichen“ (Personen: „Person 2, Name: …“)
   erst nach 1 s Tipp-Pause; verlässt man das Feld vorher, entfällt die Ansage.
+
+## Formular (Stufe 2, Teil 2): Prüfung, Fehler, Absenden, Entwurf
+
+### Aufbau (Reihenfolge in `div.expose`)
+Kopf → `section.entwurf` („Entwurf“) → `#fehleruebersicht` (**nur im DOM, solange nötig**) →
+`form` → `section.pruefung` („Prüfung“). Überschriften wie gehabt: studierende h2, vorschau h4.
+Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-datei-fehler`,
+`entwurf-meldung`, `entwurf-hinweise`, `fehleruebersicht`, `fehleruebersicht-titel`,
+`absenden-meldung`, `pruefung-titel`, `fortschritt-text`, `personen-fehler`, `<feld-id>-fehler`,
+`arbeitsform-fehler`, `notenform-fehler` (für die Editor-Stufe: Kollisionen vermeiden).
+
+### Prüfübersicht und Fortschritt
+- `ul.pruefliste`, ein `li` je aktiver Regel in Regelsatz-Reihenfolge: Symbol (`aria-hidden`,
+  ✓ ○ ✗ ! –), Statuswort (erfüllt, offen, verletzt, Hinweis, entfällt) mit unsichtbarem „:“,
+  Bezeichnung, bei nicht erfüllt „Soll: … Ist: …“. **Entfällt:** nur „gilt nur bei
+  Gruppenarbeit“ (kein Soll). **Hinweis:** zusätzlich die Meldung (Hinweise erscheinen nie am Feld).
+- Farben nur zusätzlich (Klasse `pruefpunkt--<status>`, Variable `--farbe`): grün #19692c,
+  neutral #1a1a1a, rot #b3261e, orange #a04b00, grau #6b6b6b (alle ≥ 5,3:1).
+- **Keine Live-Region**, wird bei jeder Eingabe neu gezeichnet.
+- Fortschritt: inline-SVG `role="img"` `aria-labelledby="fortschritt-text"`, Rahmen als CSS-Border
+  (#6b6b6b), Füllung `rect` mit Breite in % (#0b57d0); `forced-colors` → CanvasText.
+  Text „5 von 12 Regeln erfüllt, 1 Hinweis“, bei relevant 0 „Keine Regeln zu prüfen“.
+
+### Fehler am Feld (erst wenn `abgesendet`)
+- Nur Status **verletzt**. Text T = „<Feldbezug>: <Meldung(en)>“; am Feld „**Fehler:** T“, in der
+  Fehlerübersicht genau T als Link. Feldbezug: Label/legend (`data-text`), bei Personen
+  „Person n, Name“. Grund: Regelsatz-Meldungen sind teils gleich („Kürzen Sie den Text auf
+  höchstens 700 Zeichen.“ bei Problem und Zweck), ohne Bezug gäbe es gleichlautende Links.
+- Mehrere Regeln am selben Feld → ein Absatz, Meldungen mit Leerzeichen verbunden.
+- Absatz zwischen Beschriftung/Hinweis und Feld (`feld.before`), bei Radiogruppen nach der
+  legend. `aria-describedby`: Hinweis, Fehler, Zähler. Fehler-IDs enden immer auf `-fehler`
+  (setzeFehlerVerweise erkennt sie daran). `aria-errormessage` wird nicht benutzt.
+- **Gruppengröße (zu viele):** einmal `personen-fehler` nach dem Personen-Hinweis; die fieldsets
+  der überzähligen Personen verweisen per aria-describedby darauf; kein aria-invalid (kein Feld
+  ist falsch); Link zum Namen der ersten überzähligen Person. Zu wenige → Radiogruppe Arbeitsform.
+- **Eindeutigkeit:** Fehler an allen beteiligten Feldern (z. B. beide Schwerpunkt-Selects).
+- Regel mit verstecktem/fehlendem Feld (z. B. Pflicht auf notenform ohne Bedingung bei
+  Einzelarbeit): Eintrag „<Bezeichnung>: <Meldung>“ **ohne Link** am Ende der Übersicht.
+
+### Absenden und Fehlerübersicht
+- Submit → `abgesendet = true` → prüfen. kannErzeugen false: Übersicht direkt vor dem `form`,
+  h2 „Es gibt n Probleme“/„1 Problem“ (`tabindex="-1"`, Fokus), Liste in Formularreihenfolge.
+  Link-Klick: Beschriftung (bei Radios/Personen die legend) per scrollIntoView sichtbar, dann
+  `focus({preventScroll})` im Feld.
+- Übersicht und Feldfehler **aktualisieren sich live**; ist alles behoben, verschwindet die
+  Übersicht und der Titel wird zurückgesetzt (ohne Ansage).
+- Seitentitel „Fehler: Exposé erstellen – …“ nur im Modus **studierende** (aktualisiereTitel);
+  die Vorschau lässt den Titel der Editor-Seite in Ruhe (wie bei den Überschriften, Teil 1).
+- Alles erfüllt: „Alle verbindlichen Vorgaben sind erfüllt.“ (+ „Bitte beachten Sie den
+  Hinweis in der Prüfung.“) im Statusbereich **und sichtbar** in `#absenden-meldung`.
+  **Platzhalter**, bis Druckansicht/PDF kommen.
+
+### Entwurf
+- „Entwurf speichern“: Blob + createObjectURL + verstecktes `a download`, Name
+  `expose-entwurf_JJJJ-MM-TT.json` (Ortszeit), Inhalt `{format, version 1, gespeichertAm (ISO),
+  regelsatzTitel, angaben}`; revoke nach 5 s. Status und sichtbar: „Entwurf gespeichert.“
+- „Entwurf laden“: **natives** `input type="file"` mit `label` und Hinweis (`accept=".json,
+  application/json"`), Tastatur und Screenreader ohne Nachbau. `file.text()` → JSON.parse →
+  pruefeEntwurf. Danach wird das Feld geleert, damit dieselbe Datei erneut gewählt werden kann.
+- Ungültig: „Fehler: Diese Datei ist kein Exposé-Entwurf. Wählen Sie eine JSON-Datei, die Sie mit
+  „Entwurf speichern“ erstellt haben.“ vor dem Feld, aria-invalid, Ansage. Neuere Version: Text
+  von pruefeEntwurf. Formular bleibt unverändert.
+- Gültig: Angaben ersetzen (steht im Hinweis am Feld), Schwerpunkte außerhalb des Katalogs → null,
+  Gruppe mit < 2 Personen → leere Person dazu, `abgesendet = false`, Neuaufbau (Fokus bleibt auf
+  dem Dateifeld), sichtbare Hinweisliste (anderer regelsatzTitel, Schwerpunkt zurückgesetzt,
+  zu viele Personen) und Ansage „Entwurf vom TT.MM.JJJJ geladen.“ + Hinweise. Ohne
+  gespeichertAm: „Entwurf geladen.“ Zu viele Personen werden geladen, in der Prüfung „offen“,
+  nach dem Absenden „verletzt“.
+- Nichts im Browser gespeichert (kein localStorage, keine Cookies).
+
+### Tests (Stufe 2, Teil 2)
+- Scratchpad (nicht im Repo): Testseiten `test-studierende.html` (130 Prüfungen) und
+  `test-vorschau.html` (19), Headless Chrome über `python3 -m http.server` mit Symlinks auf
+  js/css/data, `--dump-dom --virtual-time-budget`. Alles bestanden (05.12.2026), dreimal stabil.
+- **Achtung Testtechnik:** Echtes Datei-Lesen (`File.text()`) verträgt sich nicht mit der
+  virtuellen Zeit von Headless Chrome (Ergebnisse kamen eine Datei zu spät). Im Test liefert ein
+  Stub von `Blob.prototype.text` den Inhalt aus dem Speicher; `input.files` wird per
+  DataTransfer gesetzt. Echtes Laden im Browser einmal von Hand testen.
+- Erzeugtes DOM (Anfangszustand index.html, Endzustände mit Fehlern/Hinweisen/4 Personen):
+  Nu Html Checker gültig. Kontraste mit kontrast.py geprüft.
+- `/barrierefreiheit-pruefen`: keine Verstöße (Hinweise siehe Offen).
 
 ### Tests (Stufe 2, Teil 1)
 - Im Scratchpad: Node-Test pruefung.js (23 Prüfungen: lesbare Meldungen, Kommas, Regression)
@@ -282,6 +364,16 @@ Fehlertext-IDs der übrigen Felder: Vorschlag `<feld-id>-fehler`.
 | 05.12.2026 | Matrikelnummer immer `inputmode="numeric"`, `pattern` nur mit Format-Regel | B17 verlangt inputmode; pattern trägt die Regel |
 | 05.12.2026 | Zähler-Ansage entfällt, wenn das Feld vor Ablauf der Sekunde verlassen wird | sonst redet der Screenreader in das nächste Feld hinein; der Zähler steht im aria-describedby |
 | 05.12.2026 | Bei Wechsel auf Gruppe wird „Person 2 hinzugefügt.“ angesagt, Fokus bleibt am Radiobutton | Screenreader-Nutzende erfahren von der neuen Person, ohne aus der Auswahl gerissen zu werden |
+| 05.12.2026 | Radiogruppen: `fieldset role="radiogroup"` trägt `aria-invalid` + `aria-describedby`, Radios ohne aria-invalid | aria-invalid an `radio` ist in ARIA 1.2 nicht erlaubt (Nu-Warnung); radiogroup ist die passende Rolle dafür, natives HTML kann den Zustand an der Gruppe nicht ausdrücken |
+| 05.12.2026 | Fehlertext = „<Feld>: <Meldung>“, am Feld mit „Fehler:“ davor, in der Übersicht identisch als Link | gleichlautende Regel-Meldungen (Problem/Zweck, Personen) wären sonst als Links nicht unterscheidbar |
+| 05.12.2026 | Gruppengröße beim Personenbereich, Eindeutigkeit an den beteiligten Feldern | bei zu vielen Personen ist kein Feld falsch; bei gleichem Schwerpunkt muss man eines der Felder ändern |
+| 05.12.2026 | Fehlerübersicht und Feldfehler aktualisieren sich nach dem Absenden live, Übersicht verschwindet, wenn alles passt | keine veralteten Links auf behobene Felder; Vorgabe User: Fehler verschwinden bei Behebung |
+| 05.12.2026 | Fehlerübersicht steht nur bei Bedarf im DOM (nicht `hidden`) | versteckte leere Überschrift → Nu-Warnung „Empty heading“ |
+| 05.12.2026 | Seitentitel „Fehler: “ nur im Modus studierende | passt zur Teil-1-Entscheidung (Vorschau fasst die Editor-Seite nicht an) |
+| 05.12.2026 | Prüfübersicht: bei „Hinweis“ auch die Meldung, bei „entfällt“ nur „gilt nur bei Gruppenarbeit“ | Hinweise erscheinen sonst nirgends mit Handlungsanweisung; „Soll“ ist bei entfällt sinnlos |
+| 05.12.2026 | „Entwurf laden“ als sichtbares natives Dateifeld mit label (kein versteckter Input hinter einem Button) | B2: natives Element reicht, Tastatur/Screenreader ohne Nachbau |
+| 05.12.2026 | Erfolgsmeldungen (Entwurf gespeichert/geladen, alles erfüllt) auch sichtbar, nicht nur im Statusbereich | Statusbereich ist visuell versteckt; Sehende sollen auch eine Rückmeldung bekommen |
+| 05.12.2026 | Beim Laden: Gruppe mit < 2 Personen bekommt eine leere Person dazu | gleiche Regel wie im Formular, es wird nichts gelöscht |
 
 ## Stand
 
@@ -301,10 +393,28 @@ pruefung.js: lesbare Typ-/Feld-/Parameternamen in Fehlermeldungen, Kommas statt 
 `js/formular.js`, `css/formular.css` neu; `app.js` lädt `data/regeln.json` per fetch und zeigt
 die Vorschau in `#vorschau` der index.html; `#statusmeldung` hat jetzt `visuell-versteckt`.
 Ansehen: im Projektordner `python3 -m http.server 8000`, dann http://localhost:8000/.
-**Teil 2 offen:** Fehleranzeige (B9/B10, `<feld-id>-fehler`), Prüfübersicht, Fortschritt,
-Absenden mit `abgesendet: true` und Fehlerübersicht (B11), Entwurf speichern/laden.
+
+**Stufe 2, Teil 2 (Prüfung, Fehler, Absenden, Entwurf), 05.12.2026: erledigt.**
+Nur `js/formular.js` und `css/formular.css` geändert (pruefung.js unverändert). Prüfübersicht
+mit Fortschritt-SVG, Fehler am Feld nach dem Absenden, Fehlerübersicht mit Fokus und Titel,
+Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
 
 ## Offen / Hinweise für später
+
+- **Von Hand im Browser testen (Stufe 2, Teil 2):** echtes Entwurf laden/speichern in Chrome und
+  Firefox (auch per Doppelklick-Datei, sobald export.js existiert), VoiceOver/NVDA: Ansage der
+  Fehlertexte an der Radiogruppe (fieldset-Beschreibung wird nicht überall vorgelesen) und
+  der Fehlerübersicht, 200 % Zoom der Prüfliste.
+- **Druck-Stufe:** Absenden ohne Fehler zeigt nur „Alle verbindlichen Vorgaben sind erfüllt.“;
+  hier kommt später die Druckansicht. Entwurf-Bereich, Fehlerübersicht, Prüfung und Knöpfe in
+  druck.css ausblenden.
+- **B10/Gruppengröße:** Die Meldung kommt aus dem Regelsatz („Eine Gruppe besteht aus 2 bis 3
+  Personen …“) und nennt nicht, welche Person zu viel ist. Steht in der Prüfung (Ist: 4 Personen)
+  und im Lade-Hinweis. Im Editor (Stufe 3) gute Meldungen als Vorlage anbieten.
+- Laden ersetzt die Angaben ohne Rückfrage (B19 verbietet confirm). Steht im Hinweis am Feld.
+  Falls gewünscht: später „Rückgängig“ anbieten.
+- Zusatzfeld-Werte aus einem Entwurf, die es im Regelsatz nicht gibt, bleiben unsichtbar in den
+  Angaben (werden beim Speichern mitgeschrieben, nichts geht verloren).
 
 - **Beim User nachgefragt (Stufe 1):** (1) Wofür ist `{anzahl}` gedacht? Kein Regeltyp hat
   einen Parameter `anzahl`; bis zur Antwort lehnt pruefeRegelsatz den Platzhalter ab.
