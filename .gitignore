@@ -1,2 +1,5 @@
 .DS_Store
 .claude/settings.local.json
+# Nu Html Checker gehört nicht ins Repo (liegt unter ~/.cache/vnu/)
+vnu.jar
+*.jar
