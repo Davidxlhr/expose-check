@@ -1,6 +1,7 @@
 /*
- * app.js – Einstieg der App für Lehrende: startet den Regel-Editor und hält
- * die Vorschau des Exposé-Formulars auf dem Stand des Editors.
+ * app.js – Einstieg der App für Lehrende: startet den Regel-Editor, hält
+ * die Vorschau des Exposé-Formulars auf dem Stand des Editors und verbindet
+ * den Knopf „Datei für Studierende herunterladen“ mit export.js.
  * Lädt data/regeln.json per fetch (B20: in der App fetch, nie XMLHttpRequest).
  * fetch geht nur über HTTP (lokaler Server oder StackBlitz), nicht per
  * Doppelklick. Dann erklärt der Editor den Grund, und Importieren geht trotzdem.
@@ -22,17 +23,15 @@
       antwort = await fetch(REGELN_URL, { cache: 'no-cache' });
     } catch (fehler) {
       if (window.location.protocol === 'file:') {
-        throw ladefehler('Die Seite wurde direkt als Datei geöffnet (zum Beispiel per Doppelklick). ' +
-          'Dann darf der Browser die Datei data/regeln.json nicht lesen. Öffnen Sie die App über einen ' +
-          'Webserver, zum Beispiel über den Link zu StackBlitz.');
+        throw ladefehler('Die App wurde direkt als Datei geöffnet. So darf der Browser data/regeln.json ' +
+          'nicht lesen. Öffnen Sie die App über StackBlitz oder einen Webserver.');
       }
-      throw ladefehler('Die Datei data/regeln.json konnte nicht abgerufen werden. Prüfen Sie die ' +
-        'Verbindung und laden Sie die Seite neu.');
+      throw ladefehler('Die App ist nicht erreichbar. Prüfen Sie die Verbindung und laden Sie die Seite neu.');
     }
     if (!antwort.ok) {
       throw ladefehler(antwort.status === 404
-        ? 'Die Datei data/regeln.json wurde nicht gefunden (Fehler 404). Sie fehlt oder liegt nicht im Ordner data.'
-        : 'Der Server hat die Datei data/regeln.json nicht ausgeliefert (Fehler ' + antwort.status + ').');
+        ? 'Die Datei data/regeln.json fehlt (Fehler 404). Legen Sie sie in den Ordner data.'
+        : 'Der Server hat data/regeln.json nicht geliefert (Fehler ' + antwort.status + '). Laden Sie die Seite neu.');
     }
     const text = await antwort.text();
     try {
@@ -48,6 +47,8 @@
 
     starteEditor(document.getElementById('editor'), {
       ladeStandard: ladeStandard,
+      // Datei für Studierende: export.js holt die Quelltexte, baut die Datei und lädt sie herunter
+      studierendenDatei: erstelleStudierendenDatei,
       // Jede gültige Änderung im Editor: Vorschau sofort anpassen (Eingaben bleiben erhalten)
       beiAenderung: function (regelsatz) {
         if (!regelsatz) {

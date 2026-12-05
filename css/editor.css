@@ -277,10 +277,15 @@ body {
   color: var(--fokus);
 }
 
-/* ---------- Speichern und laden ---------- */
+/* ---------- Datei für Studierende, Speichern und laden ---------- */
 
 .editor-aktion {
   margin: 0 0 1.25rem;
+}
+
+/* Grund, warum die Datei für Studierende nicht erstellt wurde: unter dem Knopf */
+.editor-aktion > button + .fehlertext {
+  margin-top: 0.75rem;
 }
 
 /* Natives Dateifeld: Knopf mindestens 44 px hoch (B21), wie die anderen Knöpfe */

@@ -8,12 +8,16 @@
  * Laden des Standards übernimmt app.js (optionen.ladeStandard).
  *
  * Klassisches Skript (kein Modul). Nach außen sichtbar ist nur:
- *   starteEditor(wurzelElement, { ladeStandard, beiAenderung })
+ *   starteEditor(wurzelElement, { ladeStandard, beiAenderung, studierendenDatei })
  *     ladeStandard(): Promise mit den Daten aus data/regeln.json; bei einem
  *       Fehler ein Error mit verständlichem deutschem Text (message)
  *     beiAenderung(regelsatz): bekommt nach jeder gültigen Änderung eine Kopie
  *       des Regelsatzes (laut pruefeRegelsatz gültig) oder null, wenn es noch
  *       keinen Regelsatz gibt (Standard konnte nicht geladen werden)
+ *     studierendenDatei(regelsatz) (optional): erstellt die Datei für die
+ *       Studierenden (export.js) und liefert ein Promise mit { name }; bei
+ *       einem Fehler ein Error mit verständlichem Text. Ohne diese Option
+ *       fehlt der Bereich „Datei für Studierende“.
  *   Rückgabe: { gibRegelsatz() } (Kopie oder null)
  *
  * Grundsatz: zustand.regelsatz ist immer gültig. Jede Änderung wird erst an
@@ -86,6 +90,12 @@
     eindeutigkeit: {}
   };
   const ALLE_PLATZHALTER = ['max', 'laenge', 'datum', 'anzahl'];
+
+  /* Fehlerübersicht, wenn Export oder Datei für Studierende an ungültigen Eingaben scheitern */
+  const ANLAESSE = {
+    export: { id: 'editor-export-fehler', titel: 'Export nicht möglich: ', knopf: 'exportKnopf' },
+    studierende: { id: 'editor-studierende-fehler', titel: 'Datei nicht erstellt: ', knopf: 'studierendenKnopf' }
+  };
 
   const SCHWERE_TEXTE = {
     verletzt: 'Fehler: „Exposé erzeugen“ geht erst, wenn die Regel erfüllt ist',
@@ -233,6 +243,9 @@
     if (typeof opt.ladeStandard !== 'function' || typeof opt.beiAenderung !== 'function') {
       throw new TypeError('starteEditor: optionen.ladeStandard und optionen.beiAenderung müssen Funktionen sein.');
     }
+    if (opt.studierendenDatei !== undefined && typeof opt.studierendenDatei !== 'function') {
+      throw new TypeError('starteEditor: optionen.studierendenDatei muss eine Funktion sein.');
+    }
 
     const zustand = {
       regelsatz: null, // immer gültig (oder null, solange nichts geladen ist)
@@ -240,7 +253,8 @@
       schwerpunkte: [], // [{ schluessel, nr, titel }]; titel = zuletzt gültiger Titel, '' = noch keiner
       offen: new Map(), // Feld-ID → Fehlertext ungültiger Eingaben (nicht übernommen)
       ladefehler: null, // { text, liste, anlass } wenn data/regeln.json nicht geladen werden konnte
-      neuAbgesendet: false // „Regel anlegen“ wurde mit Fehlern abgeschickt: Fehler live aktualisieren
+      neuAbgesendet: false, // „Regel anlegen“ wurde mit Fehlern abgeschickt: Fehler live aktualisieren
+      dateiWirdErstellt: false // Datei für Studierende: Quelltexte werden gerade geholt
     };
     let naechsterSchluessel = 1;
     let statusTimer = null;
@@ -301,9 +315,39 @@
           'in der Vorschau. Ungültige Eingaben werden am Feld erklärt und nicht übernommen.' }),
         el('p', { text: 'Alle Felder sind Pflichtfelder, außer sie sind als (optional) gekennzeichnet.' }),
         teile.ladefehler,
+        opt.studierendenDatei ? studierendenBereich() : null,
         dateiBereich(),
         teile.inhalt
       ]));
+    }
+
+    /**
+     * Download der Datei für die Studierenden (export.js). Steht vor
+     * „Regelsatz speichern und laden“, weil das der eigentliche Zweck der App ist.
+     */
+    function studierendenBereich() {
+      teile.studierendenKnopf = el('button', {
+        type: 'button',
+        id: 'editor-studierende',
+        class: 'knopf-haupt',
+        'data-aktion': 'studierende',
+        'aria-describedby': 'editor-studierende-hinweis',
+        text: 'Datei für Studierende herunterladen'
+      });
+      teile.studierendenMeldung = el('p', { id: 'editor-studierende-meldung', class: 'erfolg' });
+      return el('section', { class: 'editor-abschnitt editor-studierende', 'aria-labelledby': 'editor-studierende-titel' }, [
+        el('h3', { id: 'editor-studierende-titel', text: 'Datei für Studierende' }),
+        el('div', { class: 'editor-aktion' }, [
+          el('p', {
+            id: 'editor-studierende-hinweis',
+            class: 'hinweis',
+            text: 'Lädt eine HTML-Datei mit dem Formular und dem aktuellen Regelsatz herunter. Schicken Sie sie Ihren ' +
+              'Studierenden, zum Beispiel per Mail. Sie öffnen die Datei per Doppelklick, auch ohne Internet.'
+          }),
+          teile.studierendenKnopf,
+          teile.studierendenMeldung
+        ])
+      ]);
     }
 
     /** Export, Import und Zurücksetzen */
@@ -475,7 +519,7 @@
       });
       zustand.offen.clear();
       zustand.neuAbgesendet = false;
-      entferneExportUebersicht();
+      entferneEingabeUebersicht();
       zeichneZuruecksetzenText();
       zeichneInhalt();
       aktualisiereTitel(); // alte Fehlerübersichten sind mit dem Neuaufbau weg
@@ -509,6 +553,9 @@
       teile.exportMeldung.textContent = '';
       teile.importMeldung.textContent = '';
       teile.zuruecksetzenMeldung.textContent = '';
+      if (teile.studierendenMeldung) {
+        zeigeStudierendenMeldung('', false);
+      }
       opt.beiAenderung(kopie(zustand.regelsatz));
     }
 
@@ -925,16 +972,11 @@
         return { ok: false, fehler: 'Geben Sie nur Ziffern ein, zum Beispiel ' + param.beispiel + '.' };
       }
       if (wert.length > 9) {
-        return { ok: false, fehler: 'Die Zahl ist zu groß. Geben Sie eine kleinere Zahl ein.' };
+        return { ok: false, fehler: 'Geben Sie eine kleinere Zahl ein.' };
       }
       const zahl = Number(wert);
       if (zahl < param.min) {
-        return {
-          ok: false,
-          fehler: param.min === 2
-            ? 'Geben Sie eine Zahl ab 2 ein. Eine Gruppe besteht aus mindestens 2 Personen.'
-            : 'Geben Sie eine Zahl ab ' + param.min + ' ein.'
-        };
+        return { ok: false, fehler: 'Geben Sie eine Zahl ab ' + param.min + ' ein.' };
       }
       return { ok: true, wert: zahl };
     }
@@ -943,7 +985,7 @@
     function pruefeMeldung(text, typ) {
       const wert = text.trim();
       if (wert === '') {
-        return { ok: false, fehler: 'Geben Sie eine Meldung ein. Sagen Sie darin, was Studierende tun sollen.' };
+        return { ok: false, fehler: 'Geben Sie eine Meldung ein.' };
       }
       const erlaubt = Object.keys(PLATZHALTER[typ]);
       const falsch = ALLE_PLATZHALTER.filter(function (name) {
@@ -953,9 +995,9 @@
         const liste = falsch.map(function (name) { return '{' + name + '}'; }).join(' und ');
         return {
           ok: false,
-          fehler: 'Entfernen Sie ' + liste + '. ' + (erlaubt.length > 0
-            ? 'In dieser Regel geht nur der Platzhalter {' + erlaubt[0] + '}.'
-            : 'In dieser Regel gibt es keine Platzhalter.')
+          fehler: 'Entfernen Sie ' + liste + ' aus der Meldung' + (erlaubt.length > 0
+            ? ', hier geht nur {' + erlaubt[0] + '}.'
+            : ', hier gibt es keine Platzhalter.')
         };
       }
       return { ok: true, wert: wert };
@@ -970,11 +1012,11 @@
     function pruefeEingabe(art, eingabe, regel) {
       switch (art) {
         case 'titel':
-          return pruefeNichtLeer(eingabe.value, 'Geben Sie einen Titel für den Regelsatz ein.');
+          return pruefeNichtLeer(eingabe.value, 'Geben Sie einen Titel ein.');
         case 'sp-titel':
           return pruefeNichtLeer(eingabe.value, 'Geben Sie einen Titel ein oder entfernen Sie den Schwerpunkt.');
         case 'bezeichnung':
-          return pruefeNichtLeer(eingabe.value, 'Geben Sie eine Bezeichnung ein. Sie steht in der Prüfung unter dem Formular.');
+          return pruefeNichtLeer(eingabe.value, 'Geben Sie eine Bezeichnung ein.');
         case 'zusatz-label':
           return pruefeNichtLeer(eingabe.value, 'Geben Sie eine Beschriftung für das Feld ein.');
         case 'meldung':
@@ -992,7 +1034,7 @@
             // ein unvollständiges Datum liefert im Datumsfeld ""
             return /^\d{4}-\d{2}-\d{2}$/.test(eingabe.value)
               ? { ok: true, wert: eingabe.value }
-              : { ok: false, fehler: 'Geben Sie ein vollständiges Datum ein, zum Beispiel 06.11.2026.' };
+              : { ok: false, fehler: 'Geben Sie ein vollständiges Datum ein.' };
           }
           return pruefeZahl(eingabe.value, param);
         }
@@ -1068,15 +1110,18 @@
 
     /* ---------------- Fehler am Feld (B9) ---------------- */
 
-    /** „Meldung der Regel „Abgabefrist““ – wird zu „Fehler im Feld … : …“ */
+    /**
+     * Worauf sich ein Fehler bezieht, kurz: in einer Regel ihre Bezeichnung
+     * („Gruppengröße“), sonst die Beschriftung des Feldes („Schwerpunkt 3“).
+     * Wird zu „Fehler bei „Gruppengröße“: …“. Welches Feld der Regel gemeint
+     * ist, sagt der Fehlertext selbst; am Feld steht ohnehin die Beschriftung.
+     */
     function bezug(eingabe) {
-      const label = eingabe.labels && eingabe.labels[0] ? eingabe.labels[0].getAttribute('data-text') : eingabe.id;
       const details = eingabe.closest('details.regel');
-      if (!details) {
-        return label;
+      if (details) {
+        return '„' + zustand.regelsatz.regeln[regelIndex(Number(details.getAttribute('data-schluessel')))].bezeichnung + '“';
       }
-      const regel = zustand.regelsatz.regeln[regelIndex(Number(details.getAttribute('data-schluessel')))];
-      return label + ' der Regel „' + regel.bezeichnung + '“';
+      return '„' + (eingabe.labels && eingabe.labels[0] ? eingabe.labels[0].getAttribute('data-text') : eingabe.id) + '“';
     }
 
     function merkeFehler(eingabe, text) {
@@ -1100,7 +1145,7 @@
     }
 
     /**
-     * Fehlertext zwischen Beschriftung/Hinweis und Feld: „Fehler im Feld …: …“
+     * Fehlertext zwischen Beschriftung/Hinweis und Feld: „Fehler bei „…“: …“
      * (sichtbar mit „Fehler“ vorne), aria-invalid und aria-describedby am Feld.
      * text null entfernt den Fehler.
      */
@@ -1121,7 +1166,7 @@
       }
       if (absatz.getAttribute('data-text') !== text) {
         absatz.setAttribute('data-text', text);
-        absatz.replaceChildren(el('strong', { text: 'Fehler' }), ' im Feld ' + text);
+        absatz.replaceChildren(el('strong', { text: 'Fehler' }), ' bei ' + text);
       }
       eingabe.setAttribute('aria-invalid', 'true');
       setzeFehlerVerweise(eingabe, [id]);
@@ -1162,46 +1207,51 @@
       return liste;
     }
 
-    /**
-     * Export geht nur ohne ungültige Eingaben, sonst fehlten Änderungen in der
-     * Datei, die im Editor zu sehen sind. Der Knopf bleibt aktiv (B13) und
-     * zeigt die Stellen als Fehlerübersicht.
+    /*
+     * Export und Datei für Studierende gehen nur ohne ungültige Eingaben, sonst
+     * fehlten Änderungen in der Datei, die im Editor zu sehen sind. Der Knopf
+     * bleibt aktiv (B13) und zeigt die Stellen als Fehlerübersicht direkt
+     * hinter sich (ANLAESSE oben). Es gibt immer höchstens eine solche Übersicht.
      */
-    function zeigeExportUebersicht() {
+    function zeigeEingabeUebersicht(anlass) {
+      const a = ANLAESSE[anlass];
       const eintraege = offeneEintraege();
       eintraege.forEach(function (e) { zeigeFehler(e.eingabe); });
-      entferneExportUebersicht();
-      teile.exportUebersicht = uebersicht(
-        'editor-export-fehler',
-        'Export nicht möglich: ' + fehlerstellen(eintraege.length),
-        'Diese Eingaben sind ungültig und wurden nicht übernommen. Korrigieren Sie sie, dann exportieren Sie erneut.',
+      entferneEingabeUebersicht();
+      teile.eingabeUebersicht = uebersicht(
+        a.id,
+        a.titel + fehlerstellen(eintraege.length),
+        'Diese Eingaben sind ungültig und wurden nicht übernommen. Korrigieren Sie sie und versuchen Sie es erneut.',
         eintraege
       );
-      teile.exportKnopf.after(teile.exportUebersicht);
+      teile.eingabeUebersicht.setAttribute('data-anlass', anlass);
+      teile[a.knopf].after(teile.eingabeUebersicht);
       aktualisiereTitel();
+      teile.eingabeUebersicht.querySelector('h4').focus();
     }
 
-    function entferneExportUebersicht() {
-      if (teile.exportUebersicht) {
-        teile.exportUebersicht.remove();
-        teile.exportUebersicht = null;
+    function entferneEingabeUebersicht() {
+      if (teile.eingabeUebersicht) {
+        teile.eingabeUebersicht.remove();
+        teile.eingabeUebersicht = null;
       }
       aktualisiereTitel();
     }
 
     /** Nach jeder Korrektur: Übersicht anpassen, ohne Fehler verschwindet sie. */
     function aktualisiereUebersichten() {
-      if (!teile.exportUebersicht) {
+      if (!teile.eingabeUebersicht) {
         return;
       }
       const eintraege = offeneEintraege();
       if (eintraege.length === 0) {
-        entferneExportUebersicht();
+        entferneEingabeUebersicht();
         return;
       }
-      teile.exportUebersicht.querySelector('h4').textContent = 'Export nicht möglich: ' + fehlerstellen(eintraege.length);
-      teile.exportUebersicht.querySelector('ul').replaceChildren.apply(
-        teile.exportUebersicht.querySelector('ul'),
+      const a = ANLAESSE[teile.eingabeUebersicht.getAttribute('data-anlass')];
+      teile.eingabeUebersicht.querySelector('h4').textContent = a.titel + fehlerstellen(eintraege.length);
+      teile.eingabeUebersicht.querySelector('ul').replaceChildren.apply(
+        teile.eingabeUebersicht.querySelector('ul'),
         eintraege.map(function (e) {
           return el('li', {}, [el('a', { href: '#' + e.id, 'data-ziel': e.id, text: e.text })]);
         })
@@ -1236,17 +1286,16 @@
 
     function exportieren() {
       if (!zustand.regelsatz) {
-        const text = 'Es gibt noch keinen Regelsatz zum Exportieren. Importieren Sie zuerst einen Regelsatz.';
+        const text = 'Es gibt noch keinen Regelsatz. Importieren Sie zuerst einen.';
         teile.exportMeldung.textContent = text;
         ansagen(text);
         return;
       }
       if (zustand.offen.size > 0) {
-        zeigeExportUebersicht();
-        teile.exportUebersicht.querySelector('h4').focus();
+        zeigeEingabeUebersicht('export');
         return;
       }
-      entferneExportUebersicht();
+      entferneEingabeUebersicht();
       const name = 'expose-regelsatz_' + (kennung(zustand.regelsatz.titel) || 'ohne-titel') + '_' + isoDatum(new Date()) + '.json';
       const blob = new Blob([JSON.stringify(zustand.regelsatz, null, 2) + '\n'], { type: 'application/json' });
       const adresse = URL.createObjectURL(blob);
@@ -1256,9 +1305,57 @@
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(adresse); }, 5000); // Firefox braucht sie kurz danach noch
 
-      const text = 'Regelsatz exportiert als Datei „' + name + '“.';
+      const text = 'Regelsatz exportiert: „' + name + '“.';
       teile.exportMeldung.textContent = text;
       ansagen(text);
+    }
+
+    /**
+     * Datei für Studierende (export.js): wie beim Export nur ohne ungültige
+     * Eingaben. Klappt etwas nicht (z. B. App per Doppelklick geöffnet), steht
+     * der Grund unter dem Knopf.
+     */
+    function studierendenDateiErstellen() {
+      if (!zustand.regelsatz) {
+        zeigeStudierendenMeldung('Es gibt noch keinen Regelsatz. Importieren Sie zuerst einen.', false);
+        return;
+      }
+      if (zustand.offen.size > 0) {
+        zeigeStudierendenMeldung('', false);
+        zeigeEingabeUebersicht('studierende');
+        return;
+      }
+      if (zustand.dateiWirdErstellt) {
+        zeigeStudierendenMeldung('Die Datei wird gerade erstellt.', false); // sichtbar und angesagt (B13)
+        return;
+      }
+      entferneEingabeUebersicht();
+      zustand.dateiWirdErstellt = true;
+      Promise.resolve(kopie(zustand.regelsatz)).then(opt.studierendenDatei).then(function (ergebnis) {
+        zustand.dateiWirdErstellt = false;
+        zeigeStudierendenMeldung('Datei für Studierende erstellt: „' + ergebnis.name + '“.', false);
+      }, function (fehler) {
+        zustand.dateiWirdErstellt = false;
+        zeigeStudierendenMeldung('Die Datei wurde nicht erstellt. ' +
+          (fehler && fehler.message ? fehler.message : 'Versuchen Sie es erneut.'), true);
+      });
+    }
+
+    /** Meldung unter dem Knopf, sichtbar und angesagt; fehler: mit „Fehler:“ davor (B9) */
+    function zeigeStudierendenMeldung(text, fehler) {
+      const p = teile.studierendenMeldung;
+      p.className = fehler ? 'fehlertext' : 'erfolg';
+      if (fehler) {
+        p.replaceChildren(el('strong', { text: 'Fehler:' }), ' ' + text);
+      } else {
+        p.textContent = text;
+      }
+      // der Knopf verweist nur auf den Grund, solange es einen Fehler gibt
+      teile.studierendenKnopf.setAttribute('aria-describedby',
+        'editor-studierende-hinweis' + (fehler ? ' editor-studierende-meldung' : ''));
+      if (text) {
+        ansagen((fehler ? 'Fehler: ' : '') + text);
+      }
     }
 
     function importieren(eingabe) {
@@ -1271,14 +1368,12 @@
         try {
           daten = JSON.parse(text);
         } catch (fehler) {
-          importFehlgeschlagen('Die Datei enthält kein gültiges JSON. Wählen Sie eine Datei, die Sie mit ' +
-            '„Regelsatz exportieren“ erstellt haben.', []);
+          importFehlgeschlagen('Sie enthält kein gültiges JSON.', [], true);
           return;
         }
         const pruefung = global.pruefeRegelsatz(daten);
         if (!pruefung.gueltig) {
-          importFehlgeschlagen('Die Datei ist kein gültiger Regelsatz. Wählen Sie eine Datei, die Sie mit ' +
-            '„Regelsatz exportieren“ erstellt haben, oder korrigieren Sie in der Datei diese Stellen:', pruefung.fehler);
+          importFehlgeschlagen('Sie ist kein gültiger Regelsatz:', pruefung.fehler, true);
           return;
         }
         teile.importFeld.value = '';
@@ -1290,15 +1385,17 @@
         teile.importMeldung.textContent = meldung;
         ansagen(meldung); // Fokus bleibt auf dem Dateifeld
       }, function () {
-        importFehlgeschlagen('Die Datei konnte nicht gelesen werden. Versuchen Sie es erneut.', []);
+        importFehlgeschlagen('Sie konnte nicht gelesen werden. Versuchen Sie es erneut.', [], false);
       });
     }
 
-    function importFehlgeschlagen(grund, liste) {
+    /** andereDatei: Hinweis, welche Datei passt (B10); beim Lesefehler genügt „erneut versuchen“ */
+    function importFehlgeschlagen(grund, liste, andereDatei) {
       teile.importFeld.value = ''; // dieselbe Datei kann erneut gewählt werden
-      zeigeImportFehler({ grund: grund, liste: liste });
-      ansagen('Fehler: Die Datei wurde nicht importiert. ' + grund + (liste.length > 0 ? ' ' + liste[0] : '') +
-        (liste.length > 1 ? ' Weitere Gründe stehen am Feld.' : '') + ' Der aktuelle Regelsatz bleibt unverändert.');
+      zeigeImportFehler({ grund: grund, liste: liste, andereDatei: andereDatei });
+      ansagen('Fehler: Die Datei wurde nicht importiert. ' +
+        (liste.length > 0 ? grund.replace(/:$/, '.') + ' Die Gründe stehen am Feld.' : grund) +
+        (andereDatei ? ' Wählen Sie eine Datei, die Sie mit „Regelsatz exportieren“ erstellt haben.' : ''));
     }
 
     /** Fehler beim Import zwischen Hinweis und Dateifeld (wie bei „Entwurf laden“) */
@@ -1319,7 +1416,8 @@
         kinder.push(fehlerListe(fehler.liste));
       }
       kinder.push(el('p', {
-        text: zustand.regelsatz ? 'Der aktuelle Regelsatz bleibt unverändert.' : 'Es ist weiterhin kein Regelsatz geladen.'
+        text: (fehler.andereDatei ? 'Wählen Sie eine Datei, die Sie mit „Regelsatz exportieren“ erstellt haben. ' : '') +
+          (zustand.regelsatz ? 'Der aktuelle Regelsatz bleibt unverändert.' : 'Es ist weiterhin kein Regelsatz geladen.')
       }));
       if (!box) {
         box = el('div', { id: 'editor-import-fehler', class: 'fehlertext' });
@@ -1625,18 +1723,18 @@
       }
       const feld = f.querySelector('#editor-neu-feld').value;
       pruefe('#editor-neu-feld', function (wert) {
-        return wert ? { ok: true } : { ok: false, fehler: 'Wählen Sie das Feld, für das die Regel gilt.' };
+        return wert ? { ok: true } : { ok: false, fehler: 'Wählen Sie ein Feld aus.' };
       });
       if (typ === 'pflichtangabe' && feld === 'neu') {
         pruefe('#editor-neu-label', function (wert) {
-          return pruefeNichtLeer(wert, 'Geben Sie eine Beschriftung für das neue Feld ein.');
+          return pruefeNichtLeer(wert, 'Geben Sie eine Beschriftung ein.');
         });
       }
       if (typ === 'zeichengrenze') {
         pruefe('#editor-neu-max', function (wert) { return pruefeZahl(wert, PARAMETER.zeichengrenze); });
       }
       pruefe('#editor-neu-bezeichnung', function (wert) {
-        return pruefeNichtLeer(wert, 'Geben Sie eine Bezeichnung ein. Sie steht in der Prüfung unter dem Formular.');
+        return pruefeNichtLeer(wert, 'Geben Sie eine Bezeichnung ein.');
       });
       pruefe('#editor-neu-meldung', function (wert) { return pruefeMeldung(wert, typ); });
       return ergebnis;
@@ -1652,7 +1750,7 @@
       });
       const fehler = ergebnis.filter(function (e) { return e.fehler; });
       ergebnis.forEach(function (e) {
-        setzeFeldfehler(e.eingabe, e.fehler ? e.eingabe.labels[0].getAttribute('data-text') + ': ' + e.fehler : null);
+        setzeFeldfehler(e.eingabe, e.fehler ? bezug(e.eingabe) + ': ' + e.fehler : null);
       });
       const alt = document.getElementById('editor-neu-fehler');
       if (alt) {
@@ -1664,7 +1762,7 @@
           'Regel nicht angelegt: ' + fehlerstellen(fehler.length),
           null,
           fehler.map(function (e) {
-            return { id: e.eingabe.id, text: e.eingabe.labels[0].getAttribute('data-text') + ': ' + e.fehler };
+            return { id: e.eingabe.id, text: bezug(e.eingabe) + ': ' + e.fehler };
           })
         ));
       }
@@ -1715,7 +1813,7 @@
       });
       if (fehler) {
         // sollte nicht vorkommen (alles oben geprüft); trotzdem verständlich zeigen
-        setzeFeldfehler(f.querySelector('#editor-neu-feld'), 'Formularfeld: ' + fehler);
+        setzeFeldfehler(f.querySelector('#editor-neu-feld'), '„Formularfeld“: ' + fehler);
         ansagen('Fehler: ' + fehler);
         return;
       }
@@ -1791,7 +1889,7 @@
       // Textfelder: beim Verlassen den Fehler zeigen und einmal ansagen
       if (zustand.offen.has(ziel.id) && ziel.getAttribute('aria-invalid') !== 'true') {
         zeigeFehler(ziel);
-        ansagen('Fehler im Feld ' + bezug(ziel) + ': ' + zustand.offen.get(ziel.id) +
+        ansagen('Fehler bei ' + bezug(ziel) + ': ' + zustand.offen.get(ziel.id) +
           ' Die Änderung wurde nicht übernommen.');
       }
     }
@@ -1810,6 +1908,8 @@
       const aktion = knopf.getAttribute('data-aktion');
       if (aktion === 'exportieren') {
         exportieren();
+      } else if (aktion === 'studierende') {
+        studierendenDateiErstellen();
       } else if (aktion === 'zuruecksetzen') {
         zuruecksetzenAnfragen();
       } else if (aktion === 'zuruecksetzen-ja') {

@@ -11,6 +11,22 @@
  * Fortschritt: Rahmen #6b6b6b 5,3:1, Füllung #0b57d0 6,4:1 gegen Weiß (B15, ≥ 3:1)
  */
 
+/*
+ * Seite der Datei für die Studierenden (export.js bettet diese Datei dort ein,
+ * body hat dann die Klasse studierenden-seite). In der App wirkt das nicht.
+ */
+.studierenden-seite {
+  margin: 0;
+  padding: 0 1rem 2rem;
+  color: #1a1a1a;
+  background: #ffffff;
+}
+
+.studierenden-seite main {
+  max-width: 46rem;
+  margin: 0 auto;
+}
+
 /* Nur für Screenreader sichtbar (z. B. Statusbereich) */
 .visuell-versteckt {
   position: absolute !important;

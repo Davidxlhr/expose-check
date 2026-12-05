@@ -37,7 +37,7 @@ js/pruefung.js          reine Prüflogik, KEIN DOM, KEIN fetch (wird in Studiere
 data/regeln.json        Standard-Regelsatz „Web Technologie – WS 2026“ (vom User vorgegeben, Herkunft wörtlich)
 js/formular.js          Exposé-Formular (App-Vorschau UND Studierenden-Datei, KEIN fetch)
 js/editor.js            Regel-Editor (nur App)
-js/export.js            baut die eigenständige Studierenden-Datei
+js/export.js            baut die eigenständige Studierenden-Datei (nur App, holt Quelltexte per fetch)
 js/app.js               Einstieg: lädt data/regeln.json per fetch, startet Editor + Vorschau
 css/formular.css        Formular (App + Studierenden-Datei)
 css/editor.css          Regel-Editor (nur App)
@@ -49,7 +49,7 @@ PROJEKTWISSEN.md        diese Datei
 .claude/skills/barrierefreiheit-pruefen/   Skill B1–B23, versioniert
 ```
 
-Kommt später (noch **nicht** angelegt): Muster-PDF unter `assets/`.
+Kommt später (noch **nicht** angelegt): Muster-PDF unter `assets/` (Einbau vorbereitet, siehe Stufe 4).
 
 ## Datenmodell und Prüflogik (Stufe 1)
 
@@ -357,14 +357,20 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
 - Texteingabe gültig → sofort übernommen (Vorschau baut neu auf, Eingaben dort bleiben).
   Ungültig → nicht übernommen; Fehler erscheint beim Verlassen (`change`) + Ansage „… Die Änderung
   wurde nicht übernommen.“; ist er sichtbar, passt er sich live an und verschwindet bei Korrektur.
-- Fehlertext am Feld „**Fehler** im Feld <Label> der Regel „<Bezeichnung>“: …“ (Titel/Schwerpunkt
-  ohne Regel), Absatz `<id>-fehler` zwischen Hinweis und Feld, aria-invalid + describedby.
+- Fehlertext am Feld (**seit Stufe 4, Wunsch User: kürzer**): „**Fehler** bei „<Bezeichnung der Regel>“: …“,
+  außerhalb von Regeln „Fehler bei „<Label>“: …“ (z. B. „Schwerpunkt 3“, „Formularfeld“). Der Text sagt
+  selbst, welches Feld gemeint ist, wo es sonst unklar wäre („Entfernen Sie {datum} aus der Meldung, hier
+  geht nur {max}.“). Absatz `<id>-fehler` zwischen Hinweis und Feld, aria-invalid + describedby.
+  Grund für die Anführungszeichen: Ein Artikel („der Gruppengröße“) lässt sich aus beliebigen
+  Bezeichnungen nicht zuverlässig bilden.
 - Prüfungen: Titel/Bezeichnung/Meldung/Schwerpunkt-Titel/Beschriftung nicht leer; Zahl ganz, nur
   Ziffern, höchstens 9 Stellen, ab min (Zeichen/Ziffern 1, Personen 2); Datum vollständig;
   Meldung ohne Platzhalter, die der Typ nicht hat („Entfernen Sie {max}. …“).
 - **Export:** Blob-Download `expose-regelsatz_<titel-kennung>_JJJJ-MM-TT.json`. Gibt es ungültige
   Eingaben, kein Export, sondern Übersicht `#editor-export-fehler` („Export nicht möglich: n
   Fehlerstellen“, Links, Fokus, Seitentitel „Fehler: “), verschwindet bei Korrektur live.
+  Seit Stufe 4 gemeinsam mit der Datei für Studierende: `zeigeEingabeUebersicht(anlass)`, `ANLAESSE`
+  auf Modulebene (nicht nach dem `return` in starteEditor, sonst TDZ), höchstens eine Übersicht.
 - **Import:** file.text → JSON.parse → pruefeRegelsatz. Fehler: `div#editor-import-fehler.fehlertext`
   vor dem Feld („Fehler: Die Datei wurde nicht importiert. …“ + Liste, höchstens 10 Gründe),
   aria-invalid, Ansage, Regelsatz bleibt. Gültig: Editor neu, Meldung + Ansage, Fokus bleibt.
@@ -391,6 +397,63 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   Liste (aufgeklappt, Fokus auf ihre summary), Formular geleert, Ansage. IDs: `pflicht-<feld>`,
   `laenge-<feld>` (+ -2 …), Zusatzfeld-ID aus der Beschriftung (ä→ae …). Pflicht auf `notenform`
   bekommt automatisch `bedingung: "gruppe"`.
+
+## Datei für Studierende (Stufe 4)
+
+### Ablauf
+- Editor: Abschnitt „Datei für Studierende“ (h3 `editor-studierende-titel`) **vor** „Regelsatz speichern
+  und laden“, Knopf `#editor-studierende` (knopf-haupt, type=button) mit Hinweis
+  `#editor-studierende-hinweis`, Meldung `#editor-studierende-meldung` (Klasse `erfolg` bzw. `fehlertext`
+  mit „Fehler:“; bei Fehler zusätzlich im aria-describedby des Knopfs).
+- Klick: kein Regelsatz → Erklärung; ungültige Eingaben (`zustand.offen`) → Übersicht
+  `#editor-studierende-fehler` „Datei nicht erstellt: n Fehlerstellen“ direkt nach dem Knopf (wie Export);
+  läuft schon eine Erstellung → „Die Datei wird gerade erstellt.“; sonst `opt.studierendenDatei(kopie)`.
+- `starteEditor(…, { studierendenDatei })` ist optional (ohne Option kein Abschnitt); app.js übergibt
+  `erstelleStudierendenDatei` aus export.js. Name: `expose-formular_<titel-kennung>_JJJJ-MM-TT.html`.
+
+### API von `js/export.js` (IIFE, global nur diese 2 Namen)
+- `erstelleStudierendenDatei(regelsatz)` → Promise `{ name }`: holt `css/formular.css`, `css/druck.css`,
+  `js/pruefung.js`, `js/formular.js` per **fetch** (`cache: no-cache`), baut, lädt herunter (Blob, revoke
+  nach 5 s). Fehler mit Text: unter file:// „Die App wurde direkt als Datei geöffnet …“, 404, anderer
+  Status, Antwort beginnt mit `<` (Server liefert HTML statt Datei) → „fehlt“.
+- `baueStudierendenDatei(regelsatz, quellen, { musterPdf })` → HTML-Text, ohne fetch (testbar).
+  Ungültiger Regelsatz / fehlende Quelle / kein Base64 → TypeError.
+
+### Aufbau der erzeugten Datei
+- `<!DOCTYPE html>`, `lang="de"`, `<title>Exposé erstellen – <Titel></title>`, Kommentar mit Erstelldatum,
+  `<style data-quelle="css/formular.css">`, `<style media="print" data-quelle="css/druck.css">`.
+- `body.studierenden-seite` (Stil in formular.css) → `main#formular-wurzel` mit `<noscript>` (h1 + „**Fehler:**
+  Dieses Formular braucht JavaScript …“) und `#statusmeldung` (role=status, B12).
+- Danach `<script type="application/json" id="regelsatz-daten">` (JSON, `<` als `\u003c`), optional
+  `<script type="text/plain" id="muster-pdf-daten" data-dateiname>` (Base64, 76 Zeichen/Zeile), dann
+  pruefung.js, formular.js (je `data-quelle`) und das Startskript.
+- Einbetten: `</script` → `<\/script`, `<!--` → `<\x21--` (JS), `</style` → `<\/style` (CSS). Die Quellen
+  enthalten das derzeit nicht, getestet wird es trotzdem.
+- **Startskript** = `startDerStudierendenDatei` in export.js, per `toString()` eingebettet (darf nichts
+  von außerhalb der Funktion nutzen). Regelsatz fehlt/JSON kaputt/`pruefeRegelsatz` ungültig/
+  starteFormular fehlt oder wirft → statt Formular `div.expose` mit h1 „Die Datei ist beschädigt“,
+  „**Fehler:** … beschädigt oder unvollständig“, „Bitten Sie Ihre Lehrperson um eine neue Datei …“,
+  Titel „Fehler: Datei beschädigt – Exposé-Check“.
+- **Muster-PDF (vorbereitet):** Gibt es den Block `muster-pdf-daten`, macht das Startskript daraus eine
+  Blob-Adresse (`application/pdf`) und übergibt sie als `musterPdfUrl` an starteFormular (sonst `null`).
+  Für die PDF-Stufe bleibt: PDF-Datei in `assets/`, in export.js mitholen (fetch → arrayBuffer → Base64)
+  und `{ musterPdf }` an baueStudierendenDatei geben, in formular.js anzeigen/verlinken.
+
+### Tests (Stufe 4), Scratchpad, 05.12.2026
+- Stufe-3-Tests übernommen (Texte angepasst): `test-editor.html` 181, `test-ladefehler.html` 20,
+  `test-echt.html` 3 (neu: echter file://-fetch beim Download erklärt), `test-studierende.html` 130,
+  `test-vorschau.html` 19, Node 91 + 23. Neu `test-export.html` 65 (fetch-Stub liefert die echten
+  Dateien aus `quellen-daten.js`, erzeugt von `baue_quellen.py`): Knopf, Dateiname, genau 4 Quellen,
+  Quellen unverändert eingebettet, Regelsatz = Stand des Editors, keine externen Ressourcen, Blockade
+  bei ungültigen Eingaben, Fehlertexte (file://, 404, 500, HTML), Doppelklick, Sonderzeichen im Titel,
+  Muster-PDF-Block, TypeErrors.
+- `baue_dateien.py` holt die erzeugten Dateien aus dem DOM-Abzug und testet sie **echt per file://**
+  (ohne Stubs): Standard 14, Sonderzeichen 9, Muster-PDF 15 (Blob-Inhalt + Typ), entschärfter Code 10,
+  4 beschädigte Varianten je 7. Keine Ressource geladen (`performance`), Entwurf speichern geht.
+- Nu Html Checker: erzeugte Dateien und DOM-Zustände gültig, keine Warnungen. Ohne JavaScript per
+  Firefox headless (`javascript.enabled=false` in user.js) fotografiert: noscript-Hinweis sichtbar.
+  Chrome headless mit `--blink-settings=scriptEnabled=false` liefert weder DOM noch Bild.
+- `/barrierefreiheit-pruefen`: keine Verstöße. Hinweis zu B13 (zweiter Klick nur angesagt) behoben.
 
 ## Werkzeuge
 
@@ -484,6 +547,12 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
 | 05.12.2026 | Pflicht auf eigenem Zusatzfeld entfernen nimmt das Feld mit; blockiert, solange andere Regeln am Feld hängen | Feld ohne Pflicht wäre ohnehin unsichtbar; nichts verschwindet ungefragt |
 | 05.12.2026 | Eigener Statusbereich `#editor-statusmeldung` | Formular und Editor leeren ihren Bereich vor jeder Ansage, sonst überschreiben sie sich |
 | 05.12.2026 | Laden von data/regeln.json in app.js, Prüfen und Anzeigen im Editor | editor.js bleibt ohne fetch und testbar; B20 |
+| 05.12.2026 | **Klassische Skripte bestätigt (Stufe 4):** pruefung.js/formular.js werden unverändert als `<script>` eingebettet und laufen per Doppelklick | Mit Modulen bräuchte die Datei import zwischen den Teilen; Module laden unter file:// nicht, inline müssten sie umgeschrieben werden |
+| 05.12.2026 | Quelltexte holt export.js beim Klick per fetch von der App (kein Build, keine eingebaute Kopie) | eine Quelle, keine veraltete Kopie; CSS lässt sich unter file:// auch nicht über `cssRules` lesen. Folge: Download nur über HTTP (StackBlitz/Server), unter file:// verständliche Meldung |
+| 05.12.2026 | Regelsatz als JSON-Datenblock, Startskript per `toString()` aus export.js | Datenblock lässt sich prüfen (Datei beschädigt?); Startskript bleibt echter, lesbarer Code |
+| 05.12.2026 | Download-Knopf im Editor (editor.js), Bauen in export.js | dieselbe Fehlerübersicht wie beim Export ohne doppelten Code |
+| 05.12.2026 | Ganzer Regelsatz in der Datei, auch abgeschaltete Regeln | gleich wie der Export; formular.js ignoriert inaktive Regeln |
+| 05.12.2026 | Editor-Fehler „Fehler bei „<Regel>“: …“, Meldungen gekürzt | Wunsch User (vorher „Fehler im Feld <Label> der Regel „…“: …“ zu lang) |
 
 ## Stand
 
@@ -508,6 +577,12 @@ Ansehen: im Projektordner `python3 -m http.server 8000`, dann http://localhost:8
 Nur `js/formular.js` und `css/formular.css` geändert (pruefung.js unverändert). Prüfübersicht
 mit Fortschritt-SVG, Fehler am Feld nach dem Absenden, Fehlerübersicht mit Fokus und Titel,
 Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
+
+**Stufe 4 (Datei für Studierende), 05.12.2026: erledigt.**
+Vorher: Editor-Meldungen gekürzt („Fehler bei „Gruppengröße“: Geben Sie eine Zahl ein, zum Beispiel 3.“,
+Import/Ladefehler/Export-Texte kürzer). Neu `js/export.js`, Abschnitt „Datei für Studierende“ in editor.js,
+app.js verbindet beide, CSS für die Seite der Datei (formular.css) und die Fehlermeldung (editor.css).
+Tests und Skill siehe oben.
 
 **Stufe 3 (Regel-Editor), 05.12.2026: erledigt.**
 Vorher drei Korrekturen: Titel „Web Technologie – WS 2026“ und Herkunftsangaben in
@@ -546,8 +621,6 @@ aria-labelledby am Formular „Neue Regel“.
   Formular-IDs kollidieren (`problem`, `zweck`, `projekttitel`, `person-…`, `zusatz-…`,
   `person-hinzufuegen`, `personen-hinweis`, `arbeitsform-…`, `notenform-…`).
   Für die Live-Vorschau den Rückgabewert von `starteFormular` (in app.js) nutzen.
-- **Export:** `#statusmeldung` (role=status, visuell-versteckt) fest ins HTML der
-  Studierenden-Datei schreiben; Wurzel z. B. `<main>`; modus `"studierende"`.
 - `autocomplete="name"` steht an allen Personen (Vorgabe User). Ab Person 2 nicht nötig,
   unschädlich.
 - Skill-Basis: Vor dem ersten Commit einer neuen Stufe vergleicht das Skript mit der vorigen
@@ -558,9 +631,9 @@ aria-labelledby am Formular „Neue Regel“.
   blockieren Chrome und Firefox den fetch. Beim Anlegen von `regeln.json` entscheiden,
   ob es eine verständliche Fehlermeldung (B12) mit Hinweis auf StackBlitz gibt und ob
   die Lehrenden-App überhaupt per Doppelklick gehen muss.
-- Die Studierenden-Datei entsteht erst zur Laufzeit im Browser. Der Hook sieht sie nicht.
-  Sobald `export.js` existiert, eine Beispieldatei erzeugen und mit
-  `nu-html-check.sh` prüfen (steht auch im Skill).
+- Die Studierenden-Datei entsteht erst zur Laufzeit im Browser. Der Hook sieht sie nicht. **Seit
+  Stufe 4:** Beispieldateien im Scratchpad erzeugen (`test-export.html` → `baue_dateien.py`) und mit
+  `nu-html-check.sh` prüfen. Bei jeder Änderung an formular.js/CSS wiederholen.
 - StackBlitz-Link nach dem ersten Push einmal öffnen und prüfen.
 - Optional: Der Nu Html Checker kann auch CSS prüfen (`--css`), bisher nicht eingerichtet.
 - **Von Hand testen (Stufe 3):** echter Export/Import in Chrome und Firefox (Download-Dialog,
@@ -569,5 +642,11 @@ aria-labelledby am Formular „Neue Regel“.
   Ladefehlers direkt nach dem Laden der Seite (manche Screenreader lesen Statusmeldungen so früh
   nicht vor; der Text steht aber sichtbar oben im Editor).
 - Editor: Bei sehr vielen Regeln wäre „Alle aufklappen/zuklappen“ praktisch (nicht gebaut).
-- Für export.js (Stufe 4): Regelsatz über `editor.gibRegelsatz()` holen; app.js hält die
-  Rückgabe von `starteEditor` derzeit nicht fest, dort ergänzen.
+- **Von Hand testen (Stufe 4):** echten Download in Chrome und Firefox über StackBlitz, die Datei per
+  Doppelklick öffnen (auch ohne Netz), darin Entwurf speichern/laden und „Exposé erzeugen“; Screenreader:
+  Meldung „Die Datei ist beschädigt“ beim Öffnen (kein Fokus gesetzt, steht als h1 oben).
+- **Einschränkung:** Per Doppelklick geöffnete App kann die Datei für Studierende nicht erstellen (fetch
+  unter file://), sie erklärt das. Falls das nötig wird: Quelltexte zusätzlich als JS-Datei bereitstellen
+  (bräuchte einen Build-Schritt oder doppelte Pflege, deshalb nicht gemacht).
+- Muster-PDF unter file:// als Blob-Adresse öffnen: in der PDF-Stufe in beiden Browsern prüfen.
+- `gibRegelsatz()` des Editors wird von export.js nicht gebraucht (Editor übergibt die Kopie selbst).
