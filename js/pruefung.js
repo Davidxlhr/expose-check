@@ -45,14 +45,15 @@
   /*
    * Felder, auf die sich eine Regel beziehen kann (außer zusatz.<id>).
    * art: 'text' (wird geschrieben) oder 'auswahl' (Radiobuttons, Auswahlliste).
-   * nomen/anders: nur für Personenfelder, für die Texte der Eindeutigkeit.
+   * nomen: lesbarer Name für Fehlermeldungen (ohne Programmierkenntnisse verständlich).
+   * anders: nur für Personenfelder, für die Texte der Eindeutigkeit.
    */
   const FELDER = {
-    'arbeitsform': { art: 'auswahl' },
-    'notenform': { art: 'auswahl' },
-    'projekttitel': { art: 'text' },
-    'problem': { art: 'text' },
-    'zweck': { art: 'text' },
+    'arbeitsform': { art: 'auswahl', nomen: 'Arbeitsform' },
+    'notenform': { art: 'auswahl', nomen: 'Benotung' },
+    'projekttitel': { art: 'text', nomen: 'Projekttitel' },
+    'problem': { art: 'text', nomen: 'Problem' },
+    'zweck': { art: 'text', nomen: 'Zweck' },
     'person.name': { art: 'text', nomen: 'Name', anders: 'ein anderer Name' },
     'person.matrikelnummer': { art: 'text', nomen: 'Matrikelnummer', anders: 'eine andere Matrikelnummer' },
     'person.schwerpunkt': { art: 'auswahl', nomen: 'Schwerpunkt', anders: 'ein anderer Schwerpunkt' }
@@ -75,23 +76,25 @@
   /*
    * Regeltypen mit ihren Parametern.
    * feld: Feldname; ganzzahl: ganze Zahl ab min; datum: JJJJ-MM-TT.
+   * name: lesbarer Name für Fehlermeldungen (Typ und Parameter).
    * feldArten / nurPersonen schränken ein, auf welche Felder der Typ passt.
    */
+  const PARAMETER_FELD = { art: 'feld', name: 'Feld' };
   const TYPEN = {
-    pflichtangabe: { name: 'Pflichtangabe', parameter: { feld: { art: 'feld' } } },
+    pflichtangabe: { name: 'Pflichtangabe', parameter: { feld: PARAMETER_FELD } },
     zeichengrenze: {
       name: 'Zeichengrenze',
-      parameter: { feld: { art: 'feld' }, max: { art: 'ganzzahl', min: 1 } },
+      parameter: { feld: PARAMETER_FELD, max: { art: 'ganzzahl', min: 1, name: 'Höchstwert' } },
       feldArten: ['text']
     },
-    hoechstanzahl: { name: 'Höchstanzahl', parameter: { max: { art: 'ganzzahl', min: 2 } } },
+    hoechstanzahl: { name: 'Höchstanzahl', parameter: { max: { art: 'ganzzahl', min: 2, name: 'Höchstwert' } } },
     format: {
       name: 'Format',
-      parameter: { feld: { art: 'feld' }, laenge: { art: 'ganzzahl', min: 1 } },
+      parameter: { feld: PARAMETER_FELD, laenge: { art: 'ganzzahl', min: 1, name: 'Anzahl der Ziffern' } },
       feldArten: ['text']
     },
-    eindeutigkeit: { name: 'Eindeutigkeit', parameter: { feld: { art: 'feld' } }, nurPersonen: true },
-    frist: { name: 'Frist', parameter: { datum: { art: 'datum' } } }
+    eindeutigkeit: { name: 'Eindeutigkeit', parameter: { feld: PARAMETER_FELD }, nurPersonen: true },
+    frist: { name: 'Frist', parameter: { datum: { art: 'datum', name: 'Datum' } } }
   };
 
   /* ------------------------------------------------------------------ */
@@ -175,12 +178,27 @@
     return anzahl === 1 ? '1 Ziffer' : anzahl + ' Ziffern';
   }
 
+  /** ["a", "b", "c"] → "a, b und c" (verbinder: "und" oder "oder") */
+  function aufzaehlung(teile, verbinder) {
+    if (teile.length <= 1) {
+      return teile.join('');
+    }
+    return teile.slice(0, -1).join(', ') + ' ' + verbinder + ' ' + teile[teile.length - 1];
+  }
+
   /** [1, 2, 3] → "Person 1, 2 und 3" */
   function personenListe(nummern) {
-    if (nummern.length === 1) {
-      return 'Person ' + nummern[0];
-    }
-    return 'Person ' + nummern.slice(0, -1).join(', ') + ' und ' + nummern[nummern.length - 1];
+    return 'Person ' + aufzaehlung(nummern.map(String), 'und');
+  }
+
+  /** Parameter lesbar und mit technischem Namen zum Wiederfinden in der Datei: "Höchstwert (‚max‘)" */
+  function parameterName(typ, schluessel) {
+    return typ.parameter[schluessel].name + ' (‚' + schluessel + '‘)';
+  }
+
+  /** Lesbarer Feldname für Fehlermeldungen: "Schwerpunkt", Zusatzfelder als "Zusatzfeld ‚id‘" */
+  function feldNomen(feld) {
+    return istZusatzfeld(feld) ? 'Zusatzfeld ‚' + feld.slice('zusatz.'.length) + '‘' : FELDER[feld].nomen;
   }
 
   /* ------------------------------------------------------------------ */
@@ -330,7 +348,7 @@
       } else if (personen.length === 1) {
         ist = zuLang[0].laenge + ' Zeichen';
       } else {
-        ist = zuLang.map(function (z) { return 'bei Person ' + z.nr + ': ' + z.laenge + ' Zeichen'; }).join('; ');
+        ist = zuLang.map(function (z) { return 'bei Person ' + z.nr + ': ' + z.laenge + ' Zeichen'; }).join(', ');
       }
       return {
         erfuellt: zuLang.length === 0,
@@ -425,7 +443,7 @@
       } else if (personen.length === 1) {
         ist = fehler[0].problem;
       } else {
-        ist = fehler.map(function (f) { return 'bei Person ' + f.nr + ': ' + f.problem; }).join('; ');
+        ist = fehler.map(function (f) { return 'bei Person ' + f.nr + ': ' + f.problem; }).join(', ');
       }
       return {
         erfuellt: fehler.length === 0,
@@ -467,7 +485,7 @@
       const anzeige = typeof g.wert === 'string' ? '„' + g.wert + '“' : String(g.wert);
       return info.nomen + ' ' + anzeige + ' ' + (g.nummern.length === 2 ? 'doppelt' : 'mehrfach') +
         ' (' + personenListe(g.nummern) + ')';
-    }).join('; ');
+    }).join(', ');
 
     const nummern = [];
     doppelt.forEach(function (g) { nummern.push.apply(nummern, g.nummern); });
@@ -754,7 +772,7 @@
         fehler.push('Bei der Regel ' + name + ' fehlt der Typ (Feld ‚typ‘).');
       } else if (!typ) {
         fehler.push('Die Regel ' + name + ' hat den unbekannten Typ ‚' + regel.typ + '‘. Erlaubt sind ' +
-          Object.keys(TYPEN).join(', ') + '.');
+          aufzaehlung(Object.keys(TYPEN).map(function (t) { return TYPEN[t].name; }), 'und') + '.');
       }
       if (!istText(regel.bezeichnung)) {
         fehler.push('Die Regel ' + name + ' hat keine Bezeichnung.');
@@ -795,7 +813,8 @@
     Object.keys(regel.parameter).forEach(function (schluessel) {
       if (!erwartet.includes(schluessel)) {
         fehler.push('Die Regel ' + name + ' hat den unbekannten Parameter ‚' + schluessel + '‘. Der Typ ' +
-          typ.name + ' erwartet ' + erwartet.join(' und ') + '.');
+          typ.name + ' erwartet nur ' +
+          aufzaehlung(erwartet.map(function (e) { return parameterName(typ, e); }), 'und') + '.');
       }
     });
 
@@ -803,14 +822,16 @@
       const art = typ.parameter[schluessel];
       const wert = regel.parameter[schluessel];
       if (wert === undefined) {
-        fehler.push('Bei der Regel ' + name + ' fehlt der Parameter ‚' + schluessel + '‘.');
+        fehler.push('Bei der Regel ' + name + ' fehlt der Parameter ' + parameterName(typ, schluessel) + '.');
         return;
       }
       if (art.art === 'ganzzahl' && (!Number.isInteger(wert) || wert < art.min)) {
-        fehler.push('Bei der Regel ' + name + ' muss ‚' + schluessel + '‘ eine ganze Zahl ab ' + art.min + ' sein.');
+        fehler.push('Bei der Regel ' + name + ' muss der Parameter ' + parameterName(typ, schluessel) +
+          ' eine ganze Zahl ab ' + art.min + ' sein.');
       }
       if (art.art === 'datum' && !istGueltigesDatum(wert)) {
-        fehler.push('Bei der Regel ' + name + ' ist ‚' + schluessel + '‘ kein gültiges Datum im Format JJJJ-MM-TT.');
+        fehler.push('Bei der Regel ' + name + ' ist der Parameter ' + parameterName(typ, schluessel) +
+          ' kein gültiges Datum im Format JJJJ-MM-TT.');
       }
       if (art.art === 'feld') {
         pruefeFeldverweis(wert, typ, name, zusatzIds, fehler);
@@ -828,7 +849,7 @@
 
   function pruefeFeldverweis(feld, typ, name, zusatzIds, fehler) {
     if (typeof feld !== 'string') {
-      fehler.push('Bei der Regel ' + name + ' muss ‚feld‘ ein Feldname sein.');
+      fehler.push('Bei der Regel ' + name + ' muss der Parameter ' + parameterName(typ, 'feld') + ' ein Feldname sein.');
       return;
     }
     if (istZusatzfeld(feld)) {
@@ -842,12 +863,12 @@
       return;
     }
     if (typ.feldArten && !typ.feldArten.includes(feldArt(feld))) {
-      fehler.push('Der Typ ' + typ.name + ' der Regel ' + name + ' passt nicht zum Feld ‚' + feld +
-        '‘, weil dort etwas ausgewählt und kein Text eingegeben wird.');
+      fehler.push('Der Typ ' + typ.name + ' der Regel ' + name + ' passt nicht zum Feld ' + feldNomen(feld) +
+        ', weil dort etwas ausgewählt und kein Text eingegeben wird.');
     }
     if (typ.nurPersonen && !istPersonenfeld(feld)) {
       fehler.push('Der Typ ' + typ.name + ' der Regel ' + name + ' vergleicht die Angaben der Personen und geht ' +
-        'deshalb nur mit person.name, person.matrikelnummer oder person.schwerpunkt.');
+        'deshalb nur mit Name, Matrikelnummer oder Schwerpunkt der Personen.');
     }
   }
 

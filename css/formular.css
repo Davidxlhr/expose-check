@@ -1,4 +1,215 @@
 /*
  * formular.css – Gestaltung des Exposé-Formulars.
  * Gilt in der App-Vorschau und in der Datei für die Studierenden.
+ * Schlicht und übersichtlich; Kontraste mit kontrast.py geprüft (B15):
+ *   Text #1a1a1a / Weiß 17,4:1   Hinweis #4d4d4d / Weiß 8,5:1
+ *   Rahmen #6b6b6b / Weiß 5,3:1  Fokus #0b57d0 / Weiß 6,4:1
+ *   Warnrot #b3261e / Weiß 6,5:1 Weiß / Blau #0b57d0 6,4:1
  */
+
+/* Nur für Screenreader sichtbar (z. B. Statusbereich) */
+.visuell-versteckt {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.expose {
+  --text: #1a1a1a;
+  --text-leise: #4d4d4d;
+  --rahmen: #6b6b6b;
+  --fokus: #0b57d0;
+  --fokus-dunkel: #0842a0;
+  --warnung: #b3261e;
+  --flaeche: #f2f2f2;
+  --flaeche-hover: #e0e0e0;
+  --hintergrund: #ffffff;
+
+  max-width: 46rem;
+  color: var(--text);
+  background: var(--hintergrund);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* hidden muss auch gegen display-Regeln unten gewinnen */
+.expose [hidden] {
+  display: none !important;
+}
+
+.expose h1,
+.expose h2,
+.expose h3,
+.expose h4 {
+  line-height: 1.25;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.formular-kopf p {
+  margin: 0 0 0.75rem;
+}
+
+/* ---------- Felder ---------- */
+
+.expose .feld {
+  margin: 0 0 1.5rem;
+}
+
+.expose label,
+.expose legend {
+  font-weight: 600;
+}
+
+.expose .feld > label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.expose .hinweis {
+  color: var(--text-leise);
+  margin: 0 0 0.5rem;
+}
+
+.expose input[type="text"],
+.expose textarea,
+.expose select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--hintergrund);
+  border: 2px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+.expose textarea {
+  min-height: 10rem;
+  resize: vertical;
+}
+
+.expose .zaehler {
+  color: var(--text-leise);
+  margin: 0.25rem 0 0;
+}
+
+/* zusätzlich zum Text „… zu viel“, nie nur über Farbe (B14) */
+.expose .zaehler--zu-viel {
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+/* ---------- Gruppen ---------- */
+
+.expose fieldset {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+.expose legend {
+  padding: 0 0.25rem;
+}
+
+/* Radiobutton + Label: Klickfläche mindestens 24 × 24 px (B21) */
+.expose .auswahl {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.expose .auswahl input[type="radio"] {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--fokus);
+}
+
+.expose .auswahl label {
+  padding: 0.5rem 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.expose .person {
+  background: var(--hintergrund);
+}
+
+/* ---------- Knöpfe ---------- */
+
+.expose button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--flaeche);
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.expose button:hover {
+  background: var(--flaeche-hover);
+}
+
+.expose .knopf-haupt {
+  color: #ffffff;
+  background: var(--fokus);
+  border-color: var(--fokus);
+  font-weight: 600;
+}
+
+.expose .knopf-haupt:hover {
+  background: var(--fokus-dunkel);
+  border-color: var(--fokus-dunkel);
+}
+
+.expose .hinzufuegen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1.5rem;
+}
+
+.expose .meldung {
+  margin: 0;
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+.expose .meldung:empty {
+  display: none;
+}
+
+.expose .absenden {
+  margin: 2rem 0 1rem;
+}
+
+/* ---------- Fokus (B7): deutlich, 3 px, Kontrast 6,4:1 gegen Weiß ---------- */
+
+.expose :focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+/* Eingabefelder zeigen den Fokus immer, auch nach Mausklick */
+.expose input:focus,
+.expose textarea:focus,
+.expose select:focus {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}

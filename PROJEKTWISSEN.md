@@ -38,7 +38,7 @@ data/regeln.json        Standard-Regelsatz „Web Technologie WS 2026“ (vom Us
 js/formular.js          Exposé-Formular (App-Vorschau UND Studierenden-Datei, KEIN fetch)
 js/editor.js            Regel-Editor (nur App)
 js/export.js            baut die eigenständige Studierenden-Datei
-js/app.js               Einstieg, lädt später data/regeln.json per fetch
+js/app.js               Einstieg, lädt data/regeln.json per fetch, startet die Vorschau
 css/formular.css        Formular (App + Studierenden-Datei)
 css/editor.css          Regel-Editor (nur App)
 css/druck.css           Druckansicht, eingebunden mit media="print"
@@ -103,6 +103,12 @@ Kommt später (noch **nicht** angelegt): Muster-PDF unter `assets/`.
   `angaben` ist bei ungültiger Datei `null`. `regelsatzTitel` kann das Formular mit dem
   Titel des eigenen Regelsatzes vergleichen und bei Abweichung einen Hinweis zeigen.
 - `leereAngaben()` (neue Kopie, 1 Person), `meldungMitWerten(regel)`.
+- Texte (Stufe 2): Fehlermeldungen von `pruefeRegelsatz` nennen Typen, Felder und Parameter
+  lesbar („Erlaubt sind Pflichtangabe, Zeichengrenze, Höchstanzahl, Format, Eindeutigkeit und
+  Frist.“, „der Parameter Höchstwert (‚max‘)“, „Feld Schwerpunkt“). Der technische
+  Parametername steht in Klammern dabei, damit man ihn in der Datei findet. JSON-Feldnamen
+  wie ‚format‘ oder ‚schwerpunkte‘ bleiben stehen, weil sie Stellen in der Datei bezeichnen.
+  Mehrere Befunde in `ist` werden mit **Komma** getrennt (wird vorgelesen), nicht mit Semikolon.
 
 ### Feld-IDs im Formular (müssen so in formular.js stehen)
 | Feld | IDs |
@@ -117,6 +123,82 @@ Bei Radiogruppen steht in `felder` die ID der **ersten** Option (Linkziel der
 Fehlerübersicht). Das Formular erkennt die Gruppe darüber (`closest('fieldset')`), setzt
 `aria-invalid` an den Radios und hängt den Fehlertext per `aria-describedby` an das `fieldset`.
 Fehlertext-IDs der übrigen Felder: Vorschlag `<feld-id>-fehler`.
+
+## Formular (Stufe 2, Teil 1)
+
+### API von `js/formular.js` (klassisches Skript, IIFE, nur `starteFormular` global)
+- `starteFormular(wurzelElement, regelsatz, { modus, musterPdfUrl })`, modus `"vorschau"` |
+  `"studierende"`, sonst TypeError. Ungültiger Regelsatz (laut `pruefeRegelsatz`) → TypeError.
+  `musterPdfUrl` wird angenommen, aber noch nicht verwendet (spätere Stufe).
+- Rückgabe: `{ aktualisiereRegelsatz(regelsatz), gibAngaben(), gibErgebnis() }`.
+  `aktualisiereRegelsatz` baut das Formular neu aus den gespeicherten Angaben auf, nichts
+  Eingetipptes geht verloren. Fokus und Cursorposition bleiben, wenn das Feld noch existiert.
+  Der Regelsatz wird kopiert, Änderungen am Objekt des Editors wirken erst über diesen Aufruf.
+- Zustand: `angaben` (Form wie pruefung.js, Start `leereAngaben()`), `abgesendet: false`,
+  `ergebnis`. Jede Eingabe (auch Personen hinzufügen/entfernen, Arbeitsform) → `pruefeExpose`
+  mit `heute: new Date()` → `zeigeErgebnis(ergebnis)`. **`zeigeErgebnis` ist noch leer**
+  (Teil 2: Fehleranzeige, Prüfübersicht, Fortschritt, Entwurf).
+- Das HTML entsteht in einem eigenen `div.expose` im Wurzelelement (vorheriger Inhalt wie
+  „Die Vorschau wird geladen …“ wird entfernt, ein Statusbereich als direktes Kind bleibt).
+- Absenden: nur `preventDefault()`.
+
+### Aufbau und IDs
+- Kopf: Überschrift „Exposé erstellen – <Titel>“, Erklärung, Pflichtfeld-Satz, PDF-Hinweis,
+  je aktiver Frist-Regel `<bezeichnung>: <time>TT.MM.JJJJ</time>`.
+- Formular `novalidate`: Arbeitsform (fieldset, `data-gruppe="arbeitsform"`), Benotung
+  (fieldset `data-gruppe="notenform"`, `hidden` außer bei Gruppe), Projekttitel,
+  Überschrift „Personen“ + `personen-hinweis`, je Person `fieldset.person` (legend „Person n“,
+  `aria-describedby="personen-hinweis"`), `person-hinzufuegen` + `person-hinzufuegen-meldung`,
+  Problem, Zweck, Zusatzfelder, Submit „Exposé erzeugen“.
+- Hinweise `<feld-id>-hinweis` (nur wenn es etwas zu sagen gibt), Zähler `<feld-id>-zaehler`
+  (nur bei aktiver Zeichengrenze), beide in `aria-describedby`. Kein `maxlength`.
+- Feld → Regel: `data-feld` (Regel-Feldname, z. B. `person.name`), `data-person` (Index ab 0).
+  Beschriftungen tragen `data-beschriftung`/`data-text`; „(optional)“ und `required` setzt
+  `aktualisiereZustand()` aus den Pflichtangaben (bedingung gruppe zählt nur bei Gruppe).
+- Überschriften: studierende h1/h2 und setzt `document.title`; vorschau h3/h4 (unter der h2
+  der index.html) und lässt den Titel der Editor-Seite in Ruhe.
+- Statusbereich: nimmt `#statusmeldung` der Seite, legt ihn sonst beim Start leer an
+  (`role="status"`, Klasse `visuell-versteckt` aus formular.css). Ansagen: erst leeren, nach
+  100 ms schreiben (damit gleiche Meldung erneut angesagt wird).
+
+### Wirkung der Regeln (nur aktive)
+- Pflichtangabe → `required`, sonst „(optional)“ im Label/legend (für alle Felder, damit der
+  Satz „Alle Felder sind Pflichtfelder, außer …“ immer stimmt). **Zusatzfelder erscheinen nur
+  mit aktiver Pflichtangabe** (Vorgabe des Users).
+- Zeichengrenze → „Höchstens N Zeichen.“ im Hinweis + Zähler „123 von 700 Zeichen“, darüber
+  „…, 50 zu viel“ (Text + Klasse `zaehler--zu-viel`). Mehrere Grenzen: die kleinste.
+- Höchstanzahl → Grenze für „Person hinzufügen“, Hinweis „Eine Gruppe besteht aus 2 bis
+  höchstens 3 Personen.“; ohne Regel keine Grenze.
+- Format → `pattern="[0-9]{N}"`, `inputmode="numeric"`, Hinweis „6 Ziffern.“. Matrikelnummer
+  hat `inputmode="numeric"` immer (B17), `pattern` nur mit Format-Regel.
+- Eindeutigkeit → Satz im Personen-Hinweis („In einer Gruppe wählt jede Person einen anderen
+  Schwerpunkt.“). Frist → Zeile im Kopf. bedingung gruppe → „Bei Gruppenarbeit: …“ im Hinweis.
+
+### Verhalten
+- Einzel (oder leer): Benotung und „Person hinzufügen“ versteckt. Gruppe: sichtbar, bei < 2
+  Personen kommt Person 2 dazu (Ansage „Person 2 hinzugefügt.“, Fokus bleibt am Radio).
+  Zurück auf Einzel löscht nichts (Personen und notenform bleiben, werden als Verstoß bzw.
+  „entfällt“ geprüft).
+- „Person n entfernen“ nur sichtbar, wenn mehr Personen als nötig (Einzel 1, Gruppe 2).
+- Hinzufügen: Fokus auf neues Namensfeld, Ansage „Person n hinzugefügt.“. Am Maximum bleibt
+  der Knopf aktiv, „Höchstens N Personen möglich.“ sichtbar daneben und im Statusbereich.
+- Entfernen: Neuaufbau der Personen aus den Angaben (IDs/Beschriftungen neu durchnummeriert),
+  Fokus auf „Person hinzufügen“, Ansage „Person n entfernt.“. **Ist der Knopf versteckt
+  (Einzelarbeit): Fokus auf das Namensfeld der Person, die jetzt an derselben Stelle steht,
+  bzw. der neuen letzten Person.** Grund: bleibt an derselben Stelle der Seite, kein Sprung;
+  ein Namensfeld statt des nächsten Entfernen-Knopfs, damit doppeltes Drücken nicht
+  versehentlich noch eine Person löscht.
+- Zähler sofort sichtbar; Ansage „Problem: 650 von 700 Zeichen“ (Personen: „Person 2, Name: …“)
+  erst nach 1 s Tipp-Pause; verlässt man das Feld vorher, entfällt die Ansage.
+
+### Tests (Stufe 2, Teil 1)
+- Im Scratchpad: Node-Test pruefung.js (23 Prüfungen: lesbare Meldungen, Kommas, Regression)
+  und eine Testseite, die Headless Chrome über `python3 -m http.server` lädt
+  (`--dump-dom --virtual-time-budget`), 102 Prüfungen bestanden (05.12.2026): IDs, Attribute,
+  Hinweise, Zähler, Ansagen mit Zeitverzug, Gruppe/Einzel, Hinzufügen/Maximum/Entfernen mit
+  Fokus, Regeländerung ohne Datenverlust, IDs eindeutig, `label for`/`aria-describedby` gültig.
+- Erzeugtes DOM (Vorschau und Zustand nach den Tests) mit Nu Html Checker: gültig.
+- `/barrierefreiheit-pruefen`: keine Verstöße, 5 Hinweise (siehe Offen).
 
 ### Tests (Stufe 1)
 - Node-Skript **im Scratchpad**, nicht im Repo: lädt `js/pruefung.js` per `vm` in einen leeren
@@ -194,6 +276,12 @@ Fehlertext-IDs der übrigen Felder: Vorschlag `<feld-id>-fehler`.
 | 05.12.2026 | Format prüft getrimmt, Zeichengrenze zählt ungetrimmt | Leerzeichen am Rand der Matrikelnummer sollen keinen Formatfehler geben; Zeichenzahl soll zu dem passen, was das Textfeld zählt |
 | 05.12.2026 | Zeichengrenze/Format nur auf Textfeldern, Eindeutigkeit nur auf person.* | alles andere ergibt fachlich keinen Sinn; pruefeRegelsatz meldet es |
 | 05.12.2026 | Platzhalter ohne Wert für den Typ → Regelsatz ungültig | sonst sähen Studierende „{anzahl}“ im Text |
+| 05.12.2026 | Formular hält Angaben im Objekt und erzeugt das HTML daraus; Regeländerung = Neuaufbau mit Fokus-Wiederherstellung | Eingaben überleben Regeländerungen und Umnummerieren ohne Sonderfälle |
+| 05.12.2026 | Fokus nach Entfernen bei verstecktem „Person hinzufügen“: Namensfeld an derselben Stelle | siehe Formular/Verhalten |
+| 05.12.2026 | „(optional)“ an jedem Feld ohne aktive Pflichtangabe, nicht nur am Projekttitel | sonst stimmt der Satz „Alle Felder sind Pflichtfelder …“ nicht, wenn Lehrende eine Pflicht abschalten |
+| 05.12.2026 | Matrikelnummer immer `inputmode="numeric"`, `pattern` nur mit Format-Regel | B17 verlangt inputmode; pattern trägt die Regel |
+| 05.12.2026 | Zähler-Ansage entfällt, wenn das Feld vor Ablauf der Sekunde verlassen wird | sonst redet der Screenreader in das nächste Feld hinein; der Zähler steht im aria-describedby |
+| 05.12.2026 | Bei Wechsel auf Gruppe wird „Person 2 hinzugefügt.“ angesagt, Fokus bleibt am Radiobutton | Screenreader-Nutzende erfahren von der neuen Person, ohne aus der Auswahl gerissen zu werden |
 
 ## Stand
 
@@ -208,17 +296,33 @@ Hinweis: Der Commit dieser Stufe (3fa4723) trägt „Stufe: ?“, weil im ersten
 pruefeExpose, pruefeRegelsatz, pruefeEntwurf, leereAngaben, meldungMitWerten. Alle Tests
 bestanden (siehe oben). Keine Oberfläche, keine Testdateien im Repo.
 
+**Stufe 2, Teil 1 (Formular: Aufbau und Verhalten), 05.12.2026: erledigt.**
+pruefung.js: lesbare Typ-/Feld-/Parameternamen in Fehlermeldungen, Kommas statt Semikolons.
+`js/formular.js`, `css/formular.css` neu; `app.js` lädt `data/regeln.json` per fetch und zeigt
+die Vorschau in `#vorschau` der index.html; `#statusmeldung` hat jetzt `visuell-versteckt`.
+Ansehen: im Projektordner `python3 -m http.server 8000`, dann http://localhost:8000/.
+**Teil 2 offen:** Fehleranzeige (B9/B10, `<feld-id>-fehler`), Prüfübersicht, Fortschritt,
+Absenden mit `abgesendet: true` und Fehlerübersicht (B11), Entwurf speichern/laden.
+
 ## Offen / Hinweise für später
 
 - **Beim User nachgefragt (Stufe 1):** (1) Wofür ist `{anzahl}` gedacht? Kein Regeltyp hat
   einen Parameter `anzahl`; bis zur Antwort lehnt pruefeRegelsatz den Platzhalter ab.
   (2) Projekttitel ist im Standard-Regelsatz keine Pflichtangabe, nur längenbegrenzt. Absicht?
   (3) Die Frist 06.11.2026 ist heute (05.12.2026) schon vorbei, Studierende sähen sofort den Hinweis.
-- **Formular-Stufe:** Wechselt jemand von Gruppe zurück auf Einzel, bleibt `notenform` in den
-  Angaben stehen (Regel entfällt dann nur). Entscheiden, ob das Formular den Wert leert oder
-  ihn nur ausblendet und nicht ins PDF übernimmt. Gleiches für Personen ab Nr. 2.
-- **Formular-Stufe:** `pruefeExpose` mit `heute: new Date()` aufrufen; Hinweistexte (B16) aus
-  den Regeln erzeugen (z. B. „6 Ziffern“, „höchstens 700 Zeichen“).
+- **Druck/PDF-Stufe:** `notenform` bleibt bei Einzelarbeit in den Angaben (Entscheidung User:
+  nie ungefragt löschen). Beim PDF nicht ausgeben, wenn keine Gruppenarbeit.
+- **Editor (Stufe 3):** Pflichtangabe auf `notenform` sollte immer `bedingung: "gruppe"` haben,
+  sonst ist bei Einzelarbeit ein verstecktes Feld Pflicht. Editor-IDs dürfen nicht mit den
+  Formular-IDs kollidieren (`problem`, `zweck`, `projekttitel`, `person-…`, `zusatz-…`,
+  `person-hinzufuegen`, `personen-hinweis`, `arbeitsform-…`, `notenform-…`).
+  Für die Live-Vorschau den Rückgabewert von `starteFormular` (in app.js) nutzen.
+- **Export:** `#statusmeldung` (role=status, visuell-versteckt) fest ins HTML der
+  Studierenden-Datei schreiben; Wurzel z. B. `<main>`; modus `"studierende"`.
+- `autocomplete="name"` steht an allen Personen (Vorgabe User). Ab Person 2 nicht nötig,
+  unschädlich.
+- Skill-Basis: Vor dem ersten Commit einer neuen Stufe vergleicht das Skript mit der vorigen
+  Stufe (prüft also etwas mehr). Unkritisch.
 
 - **fetch unter file://:** `app.js` soll `data/regeln.json` per fetch laden. Das klappt nur,
   wenn `index.html` über HTTP läuft (StackBlitz oder lokaler Server). Per Doppelklick
