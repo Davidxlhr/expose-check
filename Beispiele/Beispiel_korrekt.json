@@ -1,0 +1,26 @@
+{
+  "format": "expose-check-entwurf",
+  "version": 1,
+  "gespeichertAm": "2026-12-05T09:30:00.000Z",
+  "regelsatzTitel": "Web Technologie – WS 2026",
+  "angaben": {
+    "arbeitsform": "gruppe",
+    "notenform": "gruppennote",
+    "projekttitel": "Mensaplan mit Allergenfilter: eine barrierefreie Web-Anwendung für den Speiseplan",
+    "problem": "Der Speiseplan der Mensa erscheint jede Woche als PDF. Allergene und Zusatzstoffe stehen dort nur als Kürzel in Fußnoten. Wer etwa auf Nüsse allergisch ist, muss jedes Gericht einzeln mit der Legende abgleichen.\n\nAuf dem Smartphone ist die Tabelle kaum lesbar, und mit einem Screenreader lässt sie sich nicht sinnvoll erfassen.",
+    "zweck": "Die Anwendung zeigt den Speiseplan als responsive Webseite mit semantischen Tabellen. In einem Formular wählt man die eigenen Allergene aus, ungeeignete Gerichte werden ausgeblendet oder deutlich markiert.\n\nDie Gerichte kommen als JSON über eine REST-Schnittstelle. Die Auswahl bleibt nur im eigenen Browser, ein Konto ist nicht nötig.",
+    "personen": [
+      {
+        "name": "Erika Mustermann",
+        "matrikelnummer": "000123",
+        "schwerpunkt": 6
+      },
+      {
+        "name": "Max Mustermann",
+        "matrikelnummer": "000187",
+        "schwerpunkt": 7
+      }
+    ],
+    "zusatzfelder": {}
+  }
+}

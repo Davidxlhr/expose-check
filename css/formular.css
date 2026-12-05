@@ -9,6 +9,7 @@
  *   erfüllt Grün #19692c 6,8:1   offen #1a1a1a 17,4:1   verletzt #b3261e 6,5:1
  *   Hinweis Orange #a04b00 6,0:1 entfällt Grau #6b6b6b 5,3:1
  * Fortschritt: Rahmen #6b6b6b 5,3:1, Füllung #0b57d0 6,4:1 gegen Weiß (B15, ≥ 3:1)
+ * Muster-Exposé: Text auf Hover-Fläche #1a1a1a / #f2f2f2 15,6:1, Link #0b57d0 / Weiß 6,4:1, Fokus #0b57d0 / #f2f2f2 5,7:1
  */
 
 /*
@@ -309,6 +310,54 @@
 .expose .fehlerliste a {
   color: var(--warnung);
   font-weight: 700;
+}
+
+/* ---------- Muster-Exposé (aufklappbar) ---------- */
+
+.expose .muster {
+  margin: 1.5rem 0;
+  border: 1px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+/* Klickfläche über die ganze Breite, mindestens 44 px hoch (B21) */
+.expose .muster summary {
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.625rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.expose .muster summary:hover {
+  background: var(--flaeche);
+}
+
+.expose .muster-inhalt {
+  padding: 0 1rem 1rem;
+}
+
+.expose .muster-inhalt p {
+  margin: 0 0 0.75rem;
+}
+
+.expose .muster-links {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+/* Links untereinander mit Abstand, Zeilenhöhe ≥ 24 px (B21) */
+.expose .muster-links li {
+  margin: 0.25rem 0;
+  line-height: 1.75;
+}
+
+.expose .muster-pdf {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: min(40rem, 80vh);
+  border: 1px solid var(--rahmen);
 }
 
 /* ---------- Entwurf ---------- */

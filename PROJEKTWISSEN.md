@@ -41,16 +41,17 @@ js/export.js            baut die eigenständige Studierenden-Datei (nur App, hol
 js/app.js               Einstieg: lädt data/regeln.json per fetch, startet Editor + Vorschau
 css/formular.css        Formular (App + Studierenden-Datei)
 css/editor.css          Regel-Editor (nur App)
-css/druck.css           Druckansicht (nur das Exposé, ½ A4), eingebunden mit media="print"
+css/druck.css           Druckansicht (nur das Exposé, ½ A4, randlos ohne Kopf-/Fußzeilen), media="print"
+assets/muster-expose.pdf  Muster-Exposé = Druck von Beispiel_korrekt.json (Stufe 6)
+Beispiele/              Beispiel_korrekt.json, Beispiel_fehlerhaft.json (Entwürfe zum Ausprobieren, nicht Teil der App)
 .nojekyll               leer: GitHub Pages liefert die Dateien ohne Jekyll-Build unverändert aus
-README.md               Platzhalter für die Anleitung für Lehrende
+README.md               Anleitung für Lehrende (Stufe 6)
 PROJEKTWISSEN.md        diese Datei
 .claude/settings.json   Projekt-Hook (Nu Html Checker), versioniert
 .claude/hooks/nu-html-check.sh
 .claude/skills/barrierefreiheit-pruefen/   Skill B1–B23, versioniert
 ```
 
-Kommt später (noch **nicht** angelegt): Muster-PDF unter `assets/` (Einbau vorbereitet, siehe Stufe 4).
 
 ## Datenmodell und Prüflogik (Stufe 1)
 
@@ -134,7 +135,7 @@ nicht, der Nu Html Checker warnt), sondern am `fieldset role="radiogroup"`; der 
 ### API von `js/formular.js` (klassisches Skript, IIFE, nur `starteFormular` global)
 - `starteFormular(wurzelElement, regelsatz, { modus, musterPdfUrl })`, modus `"vorschau"` |
   `"studierende"`, sonst TypeError. Ungültiger Regelsatz (laut `pruefeRegelsatz`) → TypeError.
-  `musterPdfUrl` wird angenommen, aber noch nicht verwendet (spätere Stufe).
+  `musterPdfUrl` (seit Stufe 6): App `assets/muster-expose.pdf`, Datei für Studierende Blob-Adresse.
 - Rückgabe: `{ aktualisiereRegelsatz(regelsatz), gibAngaben(), gibErgebnis() }`.
   `aktualisiereRegelsatz` baut das Formular neu aus den gespeicherten Angaben auf, nichts
   Eingetipptes geht verloren. Fokus und Cursorposition bleiben, wenn das Feld noch existiert.
@@ -435,7 +436,7 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   starteFormular fehlt oder wirft → statt Formular `div.expose` mit h1 „Die Datei ist beschädigt“,
   „**Fehler:** … beschädigt oder unvollständig“, „Bitten Sie Ihre Lehrperson um eine neue Datei …“,
   Titel „Fehler: Datei beschädigt – Exposé-Check“.
-- **Muster-PDF (vorbereitet):** Gibt es den Block `muster-pdf-daten`, macht das Startskript daraus eine
+- **Muster-PDF (seit Stufe 6 eingebaut):** Gibt es den Block `muster-pdf-daten`, macht das Startskript daraus eine
   Blob-Adresse (`application/pdf`) und übergibt sie als `musterPdfUrl` an starteFormular (sonst `null`).
   Für die PDF-Stufe bleibt: PDF-Datei in `assets/`, in export.js mitholen (fetch → arrayBuffer → Base64)
   und `{ musterPdf }` an baueStudierendenDatei geben, in formular.js anzeigen/verlinken.
@@ -533,6 +534,81 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
 - **Achtung Testtechnik:** Ein per JS ausgelöstes `click()` setzt in Chrome keinen Fokus. Vor `printToPDF` die
   Medien-Emulation zurücksetzen (`media: ''`), sonst druckt Chrome mit den Bildschirmregeln (9 Seiten Letter).
   Hängt ein Headless-Chrome noch auf dem Port, antwortet der neue nicht: vorher `pkill -f scratchpad/profil-`.
+- `/barrierefreiheit-pruefen`: keine Verstöße, 4 Hinweise (siehe Offen).
+
+## Muster-Exposé, Beispiele, Kopf-/Fußzeilen, README (Stufe 6)
+
+### Kopf- und Fußzeilen der Browser (Dateipfad im PDF)
+- Getestet: Chrome (`printToPDF` mit `displayHeaderFooter: true`) und **Firefox auf dem echten Druckweg** (stilles
+  `window.print()` nach „Mozilla Save to PDF“, Prefs `print.always_print_silent`, `print_printer`,
+  `print.printer_Mozilla_Save_to_PDF.print_to_file/print_to_filename`, Kopf-/Fußzeilen auf Standard). Bei
+  `@page`-Rand 15 mm drucken beide Datum, Titel, `file:///…`-Pfad und Seitenzahl; bei Rand 0 **beide nichts**.
+- Umsetzung druck.css: `@page expose { size: A4; margin: 0 }`, `body:has(.druckansicht), body:has(.druck-leer)
+  { page: expose }`, Exposé und druck-leer bekommen `padding: 15mm 18mm` + `box-decoration-break: clone`.
+  Ohne Exposé (App: Editor drucken) bleibt der normale Rand.
+- **Achtung:** `page: expose` am article statt an body ergab in Firefox eine leere 2. Seite mit normalem Rand
+  (und damit wieder Kopf-/Fußzeile mit Pfad). Im Minimalbeispiel trat das nicht auf, nur in der echten Datei.
+- Messung danach unverändert: Worst Case (3 Personen, lange Namen, Titel 150, 2 × 400 Zeichen in 2 Absätzen)
+  Chrome 136,5 mm, Firefox (A4) 136,3 mm, je 1 Seite; Inhalt beginnt bei 15 mm oben / 18 mm links wie vorher.
+  Firefox still druckt im leeren Profil auf US-Letter: für Messungen `print_paper_id` iso_a4, Einheit 1 (mm),
+  `print_paper_width/height` "210.0"/"297.0" setzen.
+- Hinweis am Knopf: „… Wählen Sie dort als Ziel „Als PDF speichern“ und lassen Sie die Ränder auf „Standard“.“
+  Nur wer im Dialog eigene Ränder wählt, bekommt die Kopf-/Fußzeilen zurück (steht auch in der README).
+
+### Beispiele (`Beispiele/`, Format wie „Entwurf speichern“, gespeichertAm 05.12.2026)
+- **Beispiel_korrekt.json:** Gruppe, Gruppennote, „Mensaplan mit Allergenfilter: eine barrierefreie Web-Anwendung
+  für den Speiseplan“, Problem 327 / Zweck 335 Zeichen (je 2 Absätze), Erika Mustermann 000123 (Schwerpunkt 6),
+  Max Mustermann 000187 (7). 13 von 14 erfüllt, nur der Frist-Hinweis (06.11.2026 vorbei).
+- **Beispiel_fehlerhaft.json:** „Lernplatz-Finder für die Hochschulbibliothek“, 4 Personen (Anna/Ben/Clara/David
+  Beispiel), Ben `0001152` (7 Ziffern, Tippfehler von 000115), Ben und Clara Schwerpunkt 2, notenform leer,
+  Problem 443 Zeichen. Genau 5 Regeln verletzt, nach dem Absenden „Es gibt 6 Fehlerstellen“ (Schwerpunkt = 2 Stellen).
+  Beim Laden Hinweis „4 Personen, erlaubt sind höchstens 3“.
+- Namen erkennbar ausgedacht (Mustermann/Beispiel), Matrikelnummern 000101–000199.
+
+### Muster-PDF (`assets/muster-expose.pdf`, 120 KB)
+- Entstanden wie bei den Studierenden: Datei für Studierende (ohne PDF) per file:// in Headless Chrome, Beispiel über
+  das echte Dateifeld (`DOM.setFileInputFiles`) geladen, „Exposé erzeugen“, dann `Page.printToPDF` mit
+  `preferCSSPageSize`, `generateTaggedPDF: true`, `displayHeaderFooter: true` (zeigt, dass sie wegfallen).
+  Skript: Scratchpad `muster-drucken.mjs`. **Bei Änderungen an Druckansicht/druck.css neu erzeugen.**
+- Inhalt 15–117 mm, 1 Seite A4, getaggt (H2, H3, Table/TH Scope Column, Caption), `/Lang (de)`, Titel „Exposé –
+  Mensaplan …“, kein Pfad im PDF. Creator ist der User-Agent „HeadlessChrome/158“. Erstellt am 05.12.2026.
+
+### Einbau (formular.js, formular.css, export.js, app.js)
+- `details.muster` („Muster-Exposé ansehen“) zwischen Kopf und Entwurf, darin Erklärung, `ul.muster-links` mit
+  „Muster-Exposé in neuem Tab öffnen (PDF)“ (`target=_blank`) und „Muster-Exposé herunterladen (PDF)“
+  (`download="muster-expose.pdf"`), dann `iframe.muster-pdf` (`title="Muster-Exposé (PDF)"`, `loading=lazy`,
+  Adresse + `#view=FitH&navpanes=0&zoom=page-width&pagemode=none` → Seitenbreite in Chrome und Firefox).
+  Links vor dem iframe (Tab erreicht sie, bevor der Fokus in den PDF-Betrachter geht).
+- Das details-Element wird **einmal** erzeugt (`musterElement`) und bei `aufbauen()` nicht entfernt (alle anderen
+  Kinder von div.expose werden ersetzt): sonst lädt das iframe bei jeder Regeländerung neu und klappt zu.
+- export.js: `hole(pfad)` (gemeinsame Fehlertexte), `holeQuelle` (Text), `holeMusterPdf` (arrayBuffer, muss mit
+  `%PDF-` beginnen, sonst „Die Datei assets/muster-expose.pdf fehlt. …“, Base64 in 32-KB-Stücken). Fehlt das PDF,
+  wird **keine** Datei erstellt (wie bei den anderen Quellen). Datei für Studierende jetzt ~290 KB.
+- Getestet per file:// in **Chrome und Firefox**: iframe zeigt das PDF (Chrome-PDF-Betrachter bzw. pdf.js), Link
+  „neuer Tab“ öffnet die Blob-Adresse (`blob:null/…`) mit PDF, Download ist byte-gleich. Damit ist der Offen-Punkt
+  „Muster-PDF unter file:// als Blob-Adresse öffnen“ erledigt.
+
+### README.md
+- Für Lehrende ohne Technikwissen: Adresse (GitHub Pages), Vorgaben einstellen (Allgemein, Schwerpunkte, Regeln,
+  Wirkung Fehler/Hinweis, Neue Regel), halbe Seite, exportieren/importieren/zurücksetzen, Datei für Studierende
+  erstellen und verschicken, Ablauf bei den Studierenden (Ränder „Standard“, keine Kopf-/Fußzeilen), Beispiele
+  (Link auf den GitHub-Ordner, „Download raw file“) mit Frist-Hinweis. Knopftexte aus editor.js übernommen; bei
+  Änderungen an Beschriftungen die README mitziehen.
+
+### Tests (Stufe 6), Scratchpad, 05.12.2026
+- Neu aufgebaut: `cdp.mjs` (Chrome), `bidi.mjs` (Firefox WebDriver BiDi, `input.setFiles`, `input.performActions`),
+  `baue-datei.mjs`, `messe.py` (weiße Flächen ignoriert), `druck-chrome.mjs`, `druck-firefox.mjs` (echter
+  Druckweg), `pruefe-beispiele.mjs` (Node: Beispiele gegen pruefung.js).
+- `test-stufe6.mjs` 21 (Chrome, per file://: Aufbau, Reihenfolge, Blob = PDF, iframe lädt in den PDF-Betrachter,
+  neuer Tab, Download, fehlerhaftes Beispiel → 6 Fehlerstellen ohne Druck, korrektes → Druck, Muster im Druck
+  unsichtbar), `test-firefox.mjs` 4, `test-app.mjs` 12 (index.html, fetch gestubbt inkl. PDF: Vorschau-Muster,
+  bleibt offen beim Neuaufbau mit demselben iframe, Download mit eingebettetem PDF, Fehler 404/HTML ohne Download,
+  App-Druck 1 Seite), dieselben Tests auf der **aus der App heruntergeladenen Datei** in Chrome und Firefox,
+  Tastaturtest (Tab → summary → Enter → Links → iframe, Fokusrahmen 3 px).
+- Nu Html Checker: heruntergeladene Datei + DOM-Abzüge (Muster offen, Fehlerzustand, Druckansicht, App) gültig.
+- **Achtung Testtechnik:** Zwei Läufe kurz hintereinander auf demselben Port → der alte Headless-Chrome antwortet
+  noch (ergab einen falschen zweiten Download). Vorher `pkill -f scratchpad/profil-` (Firefox: `ffprofil-`).
+  Bei OOPIF (PDF im iframe) kommt kein `Page.frameNavigated`, Ziele über `Target.setDiscoverTargets` ansehen.
 - `/barrierefreiheit-pruefen`: keine Verstöße, 4 Hinweise (siehe Offen).
 
 ## Werkzeuge
@@ -645,6 +721,12 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
 | 05.12.2026 | Personen als Tabelle, Eckdaten als dl in einer Zeile, Datum „Erstellt am“ | kompakt (halbe Seite), semantisch; Datum hilft bei der Abgabe |
 | 05.12.2026 | Benotung nur bei Gruppenarbeit drucken | Offen-Punkt aus Stufe 2 (notenform bleibt bei Einzelarbeit in den Angaben) |
 | 05.12.2026 | Seitentitel während des Druckens „Exposé – <Projekttitel>“ (nur Datei für Studierende) | Browser schlagen ihn als PDF-Dateinamen vor |
+| 05.12.2026 | Kopf-/Fußzeilen technisch verhindert: Druckseite des Exposés randlos (`@page expose`, Name an body), Abstand als padding | In Chrome und Firefox getestet: ohne Rand drucken beide keine Kopf-/Fußzeilen; deshalb kein Browser-spezifischer Hinweis nötig, nur „Ränder auf Standard lassen“ |
+| 05.12.2026 | Muster als details/summary mit iframe und zwei Links (neuer Tab, Herunterladen) | aufklappbar (Wunsch User); der Download klappt in jedem Browser, auch wenn er PDFs nicht anzeigen kann |
+| 05.12.2026 | Muster-PDF aus der Datei für Studierende (h2/h3), getaggt, mit `displayHeaderFooter: true` gedruckt | „genau das PDF, das die App erzeugt“; zeigt nebenbei, dass Kopf-/Fußzeilen wegfallen |
+| 05.12.2026 | Muster-Bereich bleibt beim Neuaufbau im DOM | sonst lädt das PDF in der App-Vorschau bei jeder Regeländerung neu und klappt zu |
+| 05.12.2026 | Fehlendes Muster-PDF blockiert die Datei für Studierende (wie fehlende CSS/JS) | sonst würden Lehrende unbemerkt Dateien ohne Muster verschicken |
+| 05.12.2026 | Beispielnamen Mustermann/Beispiel, falsche Matrikelnummer `0001152` | erkennbar ausgedacht; 7 Ziffern wirken wie ein echter Tippfehler, eine 6-stellige Nummer im Bereich wäre kein Fehler |
 
 ## Stand
 
@@ -681,6 +763,12 @@ GitHub Pages eingerichtet und geprüft (Stand Stufe 4), `.nojekyll`, StackBlitz-
 Druckansicht in formular.js, formular.css (Bildschirm aus), druck.css (Layout, ½ A4). `data/regeln.json`:
 Problem und Zweck max 400. Tests und Skill siehe „Druckansicht (Stufe 5)“.
 
+**Stufe 6 (Muster-Exposé, Beispiele, README, Kopf-/Fußzeilen), 05.12.2026: erledigt.**
+druck.css randlos (keine Kopf-/Fußzeilen in Chrome und Firefox), Hinweis „Ränder auf Standard“, `Beispiele/` mit zwei
+Entwürfen, `assets/muster-expose.pdf`, Muster-Bereich in formular.js/formular.css, Einbetten in export.js, app.js
+übergibt die Adresse, README für Lehrende. Tests und Skill siehe „Muster-Exposé … (Stufe 6)“. Eine Prüfung der
+Druckhöhe beim Absenden braucht es nicht (Entscheidung User).
+
 **Stufe 3 (Regel-Editor), 05.12.2026: erledigt.**
 Vorher drei Korrekturen: Titel „Web Technologie – WS 2026“ und Herkunftsangaben in
 `data/regeln.json` wörtlich vom User; Feldfehler „Fehler im Feld …“; Übersicht „n Fehlerstellen“.
@@ -700,10 +788,19 @@ aria-labelledby am Formular „Neue Regel“.
   GitHub Pages nach dem Push mit dem neuen Code öffnen (Stand der Prüfung war Stufe 4).
   Screenreader: Die Ansage „Alle verbindlichen Vorgaben sind erfüllt …“ kommt in Chrome erst nach dem Schließen des
   Druckdialogs (print() hält Skripte an); prüfen, ob sie dann vorgelesen wird.
-- **Druckhöhe nicht garantiert (Stufe 5, beim User nachfragen):** Viele Zeilenumbrüche, sehr lange Namen oder
-  Zusatzfelder können über ½ A4 gehen. Möglich wäre eine Prüfung der Druckhöhe beim Absenden (Exposé unsichtbar
-  in Druckbreite rendern und messen) oder ein Hinweis im Editor bei Zusatzfeldern. Nicht gebaut, weil es eine
-  Sperre wäre, die in keiner Regel steht.
+- **Druckhöhe nicht garantiert (Stufe 5):** Viele Zeilenumbrüche, sehr lange Namen oder Zusatzfelder können über
+  ½ A4 gehen. **Entscheidung User (Stufe 6): keine Prüfung der Druckhöhe beim Absenden.** Die README weist Lehrende
+  darauf hin, dass höhere Grenzen oder weitere Felder das Exposé verlängern können.
+- **Von Hand testen (Stufe 6):** echter Druckdialog in Chrome und Firefox: keine Kopf-/Fußzeilen bei Ränder
+  „Standard“ (vermutlich fehlt in Chrome dann die Option „Kopf- und Fußzeilen“ ganz, nicht geprüft), auch in der App-Vorschau. Muster
+  in der Datei per Doppelklick: aufklappen, neuer Tab, Herunterladen; in der App auf GitHub Pages nach dem Push.
+  Tastatur: Kommt man per Tab wieder aus dem PDF-Betrachter im iframe heraus? Screenreader: Muster-PDF (getaggt)
+  und der Link „in neuem Tab öffnen“.
+- Muster-PDF: Eckdaten (dl) stehen im PDF als einfacher Text, nicht als Liste (Chrome taggt dl nicht). Lesbar.
+- Das Muster folgt den Standardvorgaben. Ändern Lehrende die Regeln stark (z. B. Zusatzfelder), weicht ihr Formular
+  vom Muster ab; der Text im Muster-Bereich sagt das. Ein eigenes Muster je Regelsatz wäre möglich, aber nicht gebaut.
+- Die Frist der Standardvorgaben (06.11.2026) ist vorbei; beide Beispiele zeigen deshalb einen Hinweis (steht in der
+  README).
 - Tagged PDF: Überschriften im PDF beginnen bei h2 (studierende), weil h1 im article eine Nu-Warnung gibt.
 - Am Bildschirm sieht man das Exposé nur in der Druckvorschau des Browsers. Falls gewünscht: sichtbare Vorschau.
 - **B10/Gruppengröße:** Die Meldung kommt aus dem Regelsatz („Eine Gruppe besteht aus 2 bis 3
@@ -753,5 +850,5 @@ aria-labelledby am Formular „Neue Regel“.
 - **Einschränkung:** Per Doppelklick geöffnete App kann die Datei für Studierende nicht erstellen (fetch
   unter file://), sie erklärt das. Falls das nötig wird: Quelltexte zusätzlich als JS-Datei bereitstellen
   (bräuchte einen Build-Schritt oder doppelte Pflege, deshalb nicht gemacht).
-- Muster-PDF unter file:// als Blob-Adresse öffnen: in der PDF-Stufe in beiden Browsern prüfen.
+- Erledigt in Stufe 6: Muster-PDF unter file:// als Blob-Adresse (iframe, neuer Tab, Download) in Chrome und Firefox geprüft.
 - `gibRegelsatz()` des Editors wird von export.js nicht gebraucht (Editor übergibt die Kopie selbst).

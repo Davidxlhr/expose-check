@@ -1,0 +1,36 @@
+{
+  "format": "expose-check-entwurf",
+  "version": 1,
+  "gespeichertAm": "2026-12-05T09:45:00.000Z",
+  "regelsatzTitel": "Web Technologie – WS 2026",
+  "angaben": {
+    "arbeitsform": "gruppe",
+    "notenform": "",
+    "projekttitel": "Lernplatz-Finder für die Hochschulbibliothek",
+    "problem": "Viele Studierende suchen vor Prüfungen einen freien Arbeitsplatz in der Bibliothek. Ob noch Plätze frei sind, sieht man erst vor Ort. Oft läuft man mehrere Etagen ab und findet trotzdem nichts.\n\nGruppenräume werden auf Papierlisten an der Tür reserviert. Diese Listen sind von außen nicht einsehbar, werden selten gepflegt und enthalten oft Reservierungen, die niemand nutzt. Wer spontan mit der Lerngruppe arbeiten will, hat kaum eine Chance.",
+    "zweck": "Die Anwendung zeigt freie Arbeitsplätze und Gruppenräume auf einem Plan der Bibliothek. Gruppenräume lassen sich über ein Formular für höchstens zwei Stunden reservieren.",
+    "personen": [
+      {
+        "name": "Anna Beispiel",
+        "matrikelnummer": "000104",
+        "schwerpunkt": 1
+      },
+      {
+        "name": "Ben Beispiel",
+        "matrikelnummer": "0001152",
+        "schwerpunkt": 2
+      },
+      {
+        "name": "Clara Beispiel",
+        "matrikelnummer": "000131",
+        "schwerpunkt": 2
+      },
+      {
+        "name": "David Beispiel",
+        "matrikelnummer": "000196",
+        "schwerpunkt": 5
+      }
+    ],
+    "zusatzfelder": {}
+  }
+}

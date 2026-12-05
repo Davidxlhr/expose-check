@@ -10,6 +10,7 @@
 
 (function () {
   const REGELN_URL = 'data/regeln.json';
+  const MUSTER_PDF_URL = 'assets/muster-expose.pdf';
 
   /** Fehler mit einem Text, den Lehrende ohne Programmierkenntnisse verstehen */
   function ladefehler(text) {
@@ -63,7 +64,8 @@
         if (vorschau) {
           vorschau.aktualisiereRegelsatz(regelsatz);
         } else {
-          vorschau = starteFormular(vorschauWurzel, regelsatz, { modus: 'vorschau' });
+          // Muster-Exposé liegt neben der App (in der Datei für Studierende ist es eingebettet)
+          vorschau = starteFormular(vorschauWurzel, regelsatz, { modus: 'vorschau', musterPdfUrl: MUSTER_PDF_URL });
         }
       }
     });

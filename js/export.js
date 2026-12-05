@@ -12,7 +12,8 @@
  *   - der Regelsatz als JSON-Datenblock <script type="application/json">
  *   - ein kleines Startskript (startDerStudierendenDatei unten), das den
  *     Regelsatz prüft und das Formular im Modus "studierende" startet
- *   - später optional das Muster-PDF als Base64-Datenblock (siehe unten)
+ *   - das Muster-Exposé (assets/muster-expose.pdf) als Base64-Datenblock; das
+ *     Startskript macht daraus eine Blob-Adresse für das Formular
  * Von außen wird nichts geladen, in der Datei gibt es kein fetch (B20).
  *
  * Die Quelltexte holt export.js beim Klick per fetch vom Server der App,
@@ -28,7 +29,7 @@
  *   baueStudierendenDatei(regelsatz, quellen, { musterPdf }) → HTML-Text
  *     ohne fetch und ohne Download (auch für Tests).
  *     quellen: { formularCss, druckCss, pruefungJs, formularJs } als Text
- *     musterPdf (optional, spätere Stufe): { base64, dateiname }
+ *     musterPdf (optional): { base64, dateiname }; ohne gibt es kein Muster
  */
 (function (global) {
   'use strict';
@@ -40,6 +41,9 @@
     { schluessel: 'pruefungJs', pfad: 'js/pruefung.js' },
     { schluessel: 'formularJs', pfad: 'js/formular.js' }
   ];
+
+  /* Muster-Exposé (Stufe 6): wird binär geholt und als Base64 eingebettet */
+  const MUSTER_PDF = { pfad: 'assets/muster-expose.pdf', dateiname: 'muster-expose.pdf' };
 
   const WURZEL_ID = 'formular-wurzel';
   const REGELSATZ_ID = 'regelsatz-daten';
@@ -167,7 +171,7 @@
       return;
     }
 
-    // Muster-PDF (spätere Stufe): Base64-Datenblock → Blob-Adresse für das Formular
+    // Muster-PDF: Base64-Datenblock → Blob-Adresse für das Formular
     var musterPdfUrl = null;
     var pdf = document.getElementById('muster-pdf-daten');
     if (pdf) {
@@ -259,26 +263,55 @@
   /* Quelltexte holen und herunterladen                                  */
   /* ------------------------------------------------------------------ */
 
-  /** Holt eine Datei der App als Text; Fehler mit verständlichem Text */
-  function holeQuelle(pfad) {
+  /** Holt eine Datei der App (Antwort-Objekt); Fehler mit verständlichem Text */
+  function hole(pfad) {
     return fetch(pfad, { cache: 'no-cache' }).then(function (antwort) {
       if (!antwort.ok) {
         throw new Error(antwort.status === 404
           ? 'Die Datei ' + pfad + ' fehlt (Fehler 404). Laden Sie die App neu.'
           : 'Der Server hat ' + pfad + ' nicht geliefert (Fehler ' + antwort.status + '). Versuchen Sie es erneut.');
       }
-      return antwort.text();
+      return antwort;
     }, function () {
       throw new Error(global.location.protocol === 'file:'
         ? 'Die App wurde direkt als Datei geöffnet. So darf der Browser die Teile nicht lesen, die in die Datei ' +
           'gehören. Öffnen Sie die App unter https://davidxlhr.github.io/expose-check/ oder über einen Webserver.'
         : 'Die App ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.');
+    });
+  }
+
+  /** Holt eine Datei der App als Text */
+  function holeQuelle(pfad) {
+    return hole(pfad).then(function (antwort) {
+      return antwort.text();
     }).then(function (text) {
       // manche Server liefern statt einer fehlenden Datei eine HTML-Seite
       if (/^\s*</.test(text)) {
         throw new Error('Die Datei ' + pfad + ' fehlt. Laden Sie die App neu.');
       }
       return text;
+    });
+  }
+
+  /** Bytes → Base64 (in Stücken, damit String.fromCharCode nicht zu viele Argumente bekommt) */
+  function base64AusBytes(bytes) {
+    let roh = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      roh += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(roh);
+  }
+
+  /** Holt das Muster-Exposé als Base64; prüft, dass es wirklich ein PDF ist (beginnt mit „%PDF-“). */
+  function holeMusterPdf() {
+    return hole(MUSTER_PDF.pfad).then(function (antwort) {
+      return antwort.arrayBuffer();
+    }).then(function (puffer) {
+      const bytes = new Uint8Array(puffer);
+      if (String.fromCharCode.apply(null, bytes.subarray(0, 5)) !== '%PDF-') {
+        throw new Error('Die Datei ' + MUSTER_PDF.pfad + ' fehlt. Laden Sie die App neu.');
+      }
+      return { base64: base64AusBytes(bytes), dateiname: MUSTER_PDF.dateiname };
     });
   }
 
@@ -296,12 +329,13 @@
   }
 
   function erstelleStudierendenDatei(regelsatz) {
-    return Promise.all(QUELLEN.map(function (q) { return holeQuelle(q.pfad); })).then(function (texte) {
+    const auftraege = QUELLEN.map(function (q) { return holeQuelle(q.pfad); }).concat(holeMusterPdf());
+    return Promise.all(auftraege).then(function (ergebnisse) {
       const quellen = {};
       QUELLEN.forEach(function (q, index) {
-        quellen[q.schluessel] = texte[index];
+        quellen[q.schluessel] = ergebnisse[index];
       });
-      const text = baueStudierendenDatei(regelsatz, quellen);
+      const text = baueStudierendenDatei(regelsatz, quellen, { musterPdf: ergebnisse[QUELLEN.length] });
       const name = 'expose-formular_' + (kennung(regelsatz.titel) || 'ohne-titel') + '_' + isoDatum(new Date()) + '.html';
       herunterladen(name, text);
       return { name: name };

@@ -10,7 +10,9 @@
  * Klassisches Skript (kein Modul). Nach außen sichtbar ist nur:
  *   starteFormular(wurzelElement, regelsatz, { modus, musterPdfUrl })
  *     modus: "vorschau" (im Regel-Editor, unter einer h2) oder "studierende" (ganze Seite)
- *     musterPdfUrl: kommt in einer späteren Stufe, wird noch nicht verwendet
+ *     musterPdfUrl (optional): Adresse des Muster-Exposés (PDF). In der App
+ *       "assets/muster-expose.pdf", in der Datei für die Studierenden eine
+ *       Blob-Adresse aus dem eingebetteten PDF. Ohne Adresse kein Muster.
  *   Rückgabe: { aktualisiereRegelsatz(regelsatz), gibAngaben(), gibErgebnis() }
  *
  * Grundsatz: Die Angaben liegen in einem Objekt (Form wie in pruefung.js).
@@ -30,6 +32,12 @@
  * der Artikel ausgeblendet (formular.css), beim Drucken alles andere
  * (druck.css). Ändert sich danach eine Angabe, wird er verworfen, damit nie
  * ein veraltetes Exposé gedruckt wird.
+ *
+ * Muster-Exposé (Stufe 6): details „Muster-Exposé ansehen“ zwischen Kopf und
+ * Entwurf, darin zwei Links (neuer Tab, Herunterladen) und das PDF in einem
+ * iframe. Die Links sind da, falls ein Browser das PDF nicht anzeigen kann.
+ * Der Bereich wird einmal erzeugt und beim Neuaufbau nicht entfernt, sonst
+ * würde das iframe neu laden und der Bereich zuklappen.
  */
 (function (global) {
   'use strict';
@@ -38,6 +46,9 @@
   const ANSAGE_PAUSE_MS = 1000; // Zählerstand erst nach 1 s Tipp-Pause vorlesen
   const STATUS_ID = 'statusmeldung';
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  /* Öffnungsparameter für das Muster-PDF im iframe: Seitenbreite, ohne Seitenleiste.
+     view/navpanes versteht Chrome, zoom/pagemode Firefox; Unbekanntes ignorieren beide. */
+  const MUSTER_ANSICHT = '#view=FitH&navpanes=0&zoom=page-width&pagemode=none';
 
   /* Entwurfsdatei: Form wie in pruefung.js (pruefeEntwurf) */
   const ENTWURF_FORMAT = 'expose-check-entwurf';
@@ -236,6 +247,8 @@
       throw new TypeError('starteFormular: optionen.modus muss "vorschau" oder "studierende" sein.');
     }
     const modus = opt.modus;
+    const musterUrl = typeof opt.musterPdfUrl === 'string' && opt.musterPdfUrl !== '' ? opt.musterPdfUrl : null;
+    let musterElement = null; // details „Muster-Exposé ansehen“, bleibt über Neuaufbauten erhalten
     // Vorschau steht im Editor unter der h2 „Vorschau …“, die Studierenden-Seite beginnt mit h1
     const ebene = modus === 'vorschau' ? 3 : 1;
 
@@ -447,7 +460,7 @@
           id: 'absenden-hinweis',
           class: 'hinweis',
           text: 'Prüft Ihre Angaben. Passt alles, öffnet sich die Druckfunktion Ihres Browsers. ' +
-            'Wählen Sie dort als Ziel „Als PDF speichern“.'
+            'Wählen Sie dort als Ziel „Als PDF speichern“ und lassen Sie die Ränder auf „Standard“.'
         }),
         el('button', {
           type: 'submit',
@@ -461,9 +474,24 @@
       teile.formular = formular;
       teile.benotung = formular.querySelector('[data-gruppe="notenform"]');
       teile.druck = null; // Druckansicht gibt es erst nach erfolgreichem Absenden
-      // Reihenfolge: Kopf, Entwurf, (Fehlerübersicht, nur bei Bedarf), Formular, Prüfung
+      // Reihenfolge: Kopf, Muster, Entwurf, (Fehlerübersicht, nur bei Bedarf), Formular, Prüfung
       fehleruebersicht();
-      inhalt.replaceChildren(kopf, entwurfBereich(), formular, pruefBereich());
+      const muster = musterBereich();
+      // Das Muster bleibt im DOM (kein Neuladen des PDFs, bleibt aufgeklappt), alles andere wird ersetzt
+      Array.from(inhalt.childNodes).forEach(function (kind) {
+        if (kind !== muster) {
+          kind.remove();
+        }
+      });
+      if (muster) {
+        if (muster.parentNode !== inhalt) {
+          inhalt.append(muster);
+        }
+        inhalt.prepend(kopf);
+      } else {
+        inhalt.append(kopf);
+      }
+      inhalt.append(entwurfBereich(), formular, pruefBereich());
       if (modus === 'studierende') {
         // Nur im Druck sichtbar, wenn jemand die Seite druckt, bevor ein Exposé erzeugt ist (druck.css)
         inhalt.append(el('p', {
@@ -473,6 +501,38 @@
         }));
       }
       aktualisiereZustand();
+    }
+
+    /* ---------------- Muster-Exposé ---------------- */
+
+    /**
+     * Aufklappbarer Bereich mit dem Muster-Exposé (nativ per details/summary,
+     * Tastatur und Screenreader ohne Nachbau). Zuerst Erklärung und Links, dann
+     * das PDF: Wer per Tastatur weitergeht, kommt an den Links vorbei, bevor der
+     * Fokus in den PDF-Betrachter wandert. loading="lazy": Das PDF lädt erst,
+     * wenn der Bereich aufgeklappt wird.
+     */
+    function musterBereich() {
+      if (!musterUrl) {
+        return null;
+      }
+      if (musterElement) {
+        return musterElement;
+      }
+      musterElement = el('details', { class: 'muster' }, [
+        el('summary', { text: 'Muster-Exposé ansehen' }),
+        el('div', { class: 'muster-inhalt' }, [
+          el('p', { text: 'So sieht ein fertiges Exposé aus, das „Exposé erzeugen“ als PDF gespeichert hat: eine ' +
+            'Gruppenarbeit mit zwei Personen und ausgedachten Angaben. Das Muster folgt den Standardvorgaben, ' +
+            'für Ihr Exposé gelten die Vorgaben in diesem Formular.' }),
+          el('ul', { class: 'muster-links' }, [
+            el('li', {}, [el('a', { href: musterUrl, target: '_blank', text: 'Muster-Exposé in neuem Tab öffnen (PDF)' })]),
+            el('li', {}, [el('a', { href: musterUrl, download: 'muster-expose.pdf', text: 'Muster-Exposé herunterladen (PDF)' })])
+          ]),
+          el('iframe', { class: 'muster-pdf', src: musterUrl + MUSTER_ANSICHT, title: 'Muster-Exposé (PDF)', loading: 'lazy' })
+        ])
+      ]);
+      return musterElement;
     }
 
     /* ---------------- Entwurf speichern und laden ---------------- */

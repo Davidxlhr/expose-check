@@ -18,11 +18,41 @@
  * Zeichenbreiten, so bricht der Text überall gleich um. system-ui wäre auf
  * jedem System eine andere Schrift mit anderer Länge.
  * Farben: Text Schwarz auf Weiß 21:1, Rubrik #4d4d4d 8,5:1, Linien #6b6b6b 5,3:1.
+ *
+ * Kopf- und Fußzeilen der Browser (Datum, Seitentitel, Dateipfad, Seitenzahl)
+ * stehen im Seitenrand. Hat die Seite keinen Rand, lassen Chrome und Firefox
+ * sie weg (getestet in beiden, Stufe 6). Darum ist die Druckseite des Exposés
+ * randlos (benannte Seite „expose“), und der Abstand zum Blattrand entsteht als
+ * Innenabstand im Exposé selbst. box-decoration-break: clone wiederholt ihn auf
+ * einer zweiten Seite, falls ein Exposé doch länger wird. Andere Seiten (in der
+ * App der Editor ohne Exposé) behalten den normalen Rand.
  */
 
 @page {
   size: A4 portrait;
   margin: 15mm 18mm;
+}
+
+@page expose {
+  size: A4 portrait;
+  margin: 0;
+}
+
+/*
+ * Der Seitenname steht an body, nicht am Exposé: Firefox setzt sonst nach dem
+ * Exposé einen Seitenwechsel zurück auf die normale Seite (leere 2. Seite mit
+ * Kopf- und Fußzeile, getestet in Stufe 6).
+ */
+body:has(.druckansicht),
+body:has(.druck-leer) {
+  page: expose;
+}
+
+.expose .druckansicht,
+.expose .druck-leer {
+  padding: 15mm 18mm;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* ---------- Nur das Exposé drucken ---------- */
@@ -60,6 +90,7 @@ body:has(.druck-leer):not(:has(.druckansicht)) :has(.druck-leer) {
 }
 
 .expose .druck-leer {
+  margin: 0;
   font: 11pt/1.4 Arial, Helvetica, "Liberation Sans", sans-serif;
   color: #000000;
 }
