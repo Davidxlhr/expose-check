@@ -1,3 +1,466 @@
 /*
- * editor.css – Gestaltung des Regel-Editors (nur App für Lehrende).
+ * editor.css – Seite der App für Lehrende: Kopf, zwei Spalten (Regel-Editor
+ * links, Vorschau rechts, auf schmalen Bildschirmen und bei 200 % Zoom
+ * untereinander) und die Felder des Editors. Nur App, nicht in der Datei für
+ * die Studierenden. Farben wie in formular.css, Kontraste mit kontrast.py (B15):
+ *   Text #1a1a1a / Weiß 17,4:1     Hinweis #4d4d4d / Weiß 8,5:1
+ *   Rahmen #6b6b6b / Weiß 5,3:1    Fokus #0b57d0 / Weiß 6,4:1
+ *   Warnrot #b3261e / Weiß 6,5:1   Weiß / Rot #b3261e 6,5:1
+ *   Orange #a04b00 / Weiß 6,0:1    Text #1a1a1a / Fläche #f2f2f2 15,6:1
+ *   Hinweis #4d4d4d / Fläche #f2f2f2 7,6:1, Fokus #0b57d0 / Fläche #f2f2f2 5,7:1
+ *   Fokus #0b57d0 / Hover #e0e0e0 4,8:1, Weiß / Hover-Rot #8c1d18 9,1:1, Weiß / Hover-Blau #0842a0 9,1:1
  */
+
+:root {
+  --text: #1a1a1a;
+  --text-leise: #4d4d4d;
+  --rahmen: #6b6b6b;
+  --fokus: #0b57d0;
+  --fokus-dunkel: #0842a0;
+  --warnung: #b3261e;
+  --warnung-dunkel: #8c1d18;
+  --orange: #a04b00;
+  --flaeche: #f2f2f2;
+  --flaeche-hover: #e0e0e0;
+  --hintergrund: #ffffff;
+}
+
+/* ---------- Seite ---------- */
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--hintergrund);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.seitenkopf {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--rahmen);
+}
+
+.seitenkopf h1 {
+  margin: 0 0 0.25rem;
+  line-height: 1.25;
+}
+
+.seitenkopf p {
+  margin: 0;
+}
+
+.arbeitsflaeche {
+  padding: 0 1.5rem 2rem;
+}
+
+.spalte h2 {
+  margin: 1.5rem 0 0.75rem;
+  line-height: 1.25;
+}
+
+/* Zwei Spalten erst, wenn beide genug Platz haben (bei 200 % Zoom untereinander, 1.4.10) */
+@media (min-width: 72rem) {
+  .arbeitsflaeche {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 2.5rem;
+    align-items: start;
+  }
+}
+
+/* Vorschau sichtbar abgesetzt, damit klar ist, was Studierende sehen */
+.spalte-vorschau {
+  padding: 0 1.25rem 1rem;
+  border: 2px dashed var(--rahmen);
+  border-radius: 4px;
+  margin-top: 1.5rem;
+}
+
+.vorschau-hinweis {
+  color: var(--text-leise);
+  margin: 0 0 1rem;
+}
+
+/* ---------- Editor: Grundlagen ---------- */
+
+.editor {
+  max-width: 46rem;
+}
+
+/* hidden muss auch gegen display-Regeln unten gewinnen */
+.editor [hidden] {
+  display: none !important;
+}
+
+.editor p {
+  margin: 0 0 0.75rem;
+}
+
+.editor h3,
+.editor h4 {
+  line-height: 1.25;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.editor-abschnitt {
+  margin: 0 0 1.5rem;
+}
+
+.editor .feld {
+  margin: 0 0 1.25rem;
+}
+
+.editor label,
+.editor legend {
+  font-weight: 600;
+}
+
+.editor .feld > label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.editor .hinweis {
+  color: var(--text-leise);
+  margin: 0 0 0.5rem;
+}
+
+.editor input[type="text"],
+.editor input[type="date"],
+.editor textarea,
+.editor select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--hintergrund);
+  border: 2px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+/* Zahlen und Datum brauchen keine volle Breite */
+.editor input.kurz {
+  width: 12rem;
+  max-width: 100%;
+}
+
+.editor textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.editor fieldset {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem 0.5rem;
+  border: 1px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+.editor legend {
+  padding: 0 0.25rem;
+}
+
+/* Radiobutton/Checkbox + Label: Klickfläche mindestens 24 × 24 px (B21) */
+.editor .auswahl {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin: 0 0 0.5rem;
+}
+
+.editor .auswahl input[type="radio"],
+.editor .auswahl input[type="checkbox"] {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--fokus);
+}
+
+.editor .auswahl label {
+  padding: 0.5rem 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* ---------- Knöpfe ---------- */
+
+.editor button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--flaeche);
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.editor button:hover {
+  background: var(--flaeche-hover);
+}
+
+.editor .knopf-haupt {
+  color: #ffffff;
+  background: var(--fokus);
+  border-color: var(--fokus);
+  font-weight: 600;
+}
+
+.editor .knopf-haupt:hover {
+  background: var(--fokus-dunkel);
+  border-color: var(--fokus-dunkel);
+}
+
+.editor .knopf-warnung {
+  color: #ffffff;
+  background: var(--warnung);
+  border-color: var(--warnung);
+  font-weight: 600;
+}
+
+.editor .knopf-warnung:hover {
+  background: var(--warnung-dunkel);
+  border-color: var(--warnung-dunkel);
+}
+
+.editor .hinzufuegen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.editor .absenden {
+  margin: 1.5rem 0 0.5rem;
+}
+
+/* Erklärung, warum ein Knopf nichts getan hat (B13) */
+.editor .meldung {
+  margin: 0 0 1rem;
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+.editor .erfolg {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
+.editor .meldung:empty,
+.editor .erfolg:empty {
+  display: none;
+}
+
+/* ---------- Fokus (B7): 3 px, Kontrast 6,4:1 gegen Weiß, 5,7:1 gegen die graue Fläche ---------- */
+
+.editor :focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.editor input:focus,
+.editor textarea:focus,
+.editor select:focus,
+.editor [tabindex="-1"]:focus {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.editor a {
+  color: var(--fokus);
+}
+
+/* ---------- Speichern und laden ---------- */
+
+.editor-aktion {
+  margin: 0 0 1.25rem;
+}
+
+/* Natives Dateifeld: Knopf mindestens 44 px hoch (B21), wie die anderen Knöpfe */
+.editor input[type="file"] {
+  max-width: 100%;
+  font: inherit;
+}
+
+.editor input[type="file"]::file-selector-button {
+  min-height: 2.75rem;
+  margin-right: 0.75rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--flaeche);
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.editor input[type="file"]:hover::file-selector-button {
+  background: var(--flaeche-hover);
+}
+
+/* Rückfrage beim Zurücksetzen: auf der Seite statt confirm() (B19) */
+.rueckfrage {
+  margin: 0.75rem 0 0;
+  padding: 1rem 1rem 0.25rem;
+  border: 3px solid var(--orange);
+  border-radius: 4px;
+}
+
+/* Ladefehler: Text mit „Fehler:“, Rahmen nur zusätzlich */
+.editor-ladefehler {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem 0.25rem;
+  border: 4px solid var(--warnung);
+  border-radius: 4px;
+}
+
+.editor-ladefehler ul,
+.editor .fehlertext ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+/* ---------- Fehler am Feld (B9) ---------- */
+
+.editor .fehlertext {
+  margin: 0 0 0.5rem;
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+.editor .fehlertext p {
+  margin: 0 0 0.5rem;
+}
+
+.editor .feld:has(> .fehlertext) {
+  border-left: 4px solid var(--warnung);
+  padding-left: 0.75rem;
+}
+
+.editor input[aria-invalid="true"]:not([type="file"]),
+.editor textarea[aria-invalid="true"],
+.editor select[aria-invalid="true"] {
+  border-color: var(--warnung);
+  border-width: 3px;
+}
+
+/* ---------- Fehlerübersicht (B11) ---------- */
+
+.editor .fehleruebersicht {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  border: 4px solid var(--warnung);
+  border-radius: 4px;
+}
+
+.editor .fehleruebersicht > :first-child {
+  margin-top: 0;
+}
+
+.editor .fehlerliste {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.editor .fehlerliste li {
+  margin: 0.5rem 0;
+}
+
+.editor .fehlerliste a {
+  color: var(--warnung);
+  font-weight: 700;
+}
+
+/* ---------- Theorieschwerpunkte ---------- */
+
+.schwerpunkt-liste {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.schwerpunkt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.schwerpunkt .feld {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+/* ---------- Regeln (details/summary, nativ per Tastatur) ---------- */
+
+.regel-liste {
+  border-top: 1px solid var(--rahmen);
+}
+
+.regel {
+  border-bottom: 1px solid var(--rahmen);
+}
+
+.regel summary {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.25rem;
+  cursor: pointer;
+}
+
+.regel summary:hover {
+  background: var(--flaeche);
+}
+
+.regel-name {
+  font-weight: 700;
+}
+
+.regel-kurz {
+  display: block;
+  margin-left: 1.25rem;
+  color: var(--text-leise);
+}
+
+.regel-aus {
+  font-weight: 700;
+}
+
+.regel[open] > summary {
+  background: var(--flaeche);
+}
+
+.editor .regel-felder {
+  margin: 0.75rem 0 1rem;
+  border: 0;
+  padding: 0 0.25rem 0 1.25rem;
+}
+
+.regel-art {
+  font-style: italic;
+}
+
+/* ---------- Neue Regel ---------- */
+
+.editor-neu {
+  padding: 1rem 1rem 0.5rem;
+  border: 1px solid var(--rahmen);
+  border-radius: 4px;
+}
+
+/* Hohe Kontraste (Windows): Rahmen bleiben sichtbar */
+@media (forced-colors: active) {
+  .spalte-vorschau,
+  .rueckfrage,
+  .editor-ladefehler,
+  .editor .fehleruebersicht {
+    border-color: CanvasText;
+  }
+}

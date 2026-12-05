@@ -34,11 +34,11 @@ Die README.md ist etwas anderes, nämlich die spätere Kurzanleitung für Lehren
 ```
 index.html              App für Lehrende (Regel-Editor + Vorschau), gültiges Grundgerüst
 js/pruefung.js          reine Prüflogik, KEIN DOM, KEIN fetch (wird in Studierenden-Datei eingebettet)
-data/regeln.json        Standard-Regelsatz „Web Technologie WS 2026“ (vom User vorgegeben)
+data/regeln.json        Standard-Regelsatz „Web Technologie – WS 2026“ (vom User vorgegeben, Herkunft wörtlich)
 js/formular.js          Exposé-Formular (App-Vorschau UND Studierenden-Datei, KEIN fetch)
 js/editor.js            Regel-Editor (nur App)
 js/export.js            baut die eigenständige Studierenden-Datei
-js/app.js               Einstieg, lädt data/regeln.json per fetch, startet die Vorschau
+js/app.js               Einstieg: lädt data/regeln.json per fetch, startet Editor + Vorschau
 css/formular.css        Formular (App + Studierenden-Datei)
 css/editor.css          Regel-Editor (nur App)
 css/druck.css           Druckansicht, eingebunden mit media="print"
@@ -68,6 +68,9 @@ Kommt später (noch **nicht** angelegt): Muster-PDF unter `assets/`.
   `format {feld, laenge ≥ 1}` (getrimmt genau laenge Ziffern 0–9, leer = erfüllt, nur Textfelder),
   `eindeutigkeit {feld}` (nur person.*, leere zählen nicht, Text getrimmt und ohne
   Groß-/Kleinschreibung), `frist {datum JJJJ-MM-TT}` (erfüllt, wenn heute ≤ datum).
+- **Seit Stufe 3:** `pflichtangabe` auf `notenform` muss `bedingung: "gruppe"` haben, sonst lehnt
+  `pruefeRegelsatz` ab (gilt für Editor UND Import; sonst wäre bei Einzelarbeit ein verstecktes
+  Feld Pflicht). Dadurch gibt es im Formular praktisch keine Regel mehr mit verstecktem Feld.
 - Platzhalter in `meldung`: `{max}`, `{laenge}`, `{datum}` (deutsch, TT.MM.JJJJ), `{anzahl}`.
   `pruefeRegelsatz` lehnt einen Platzhalter ab, den der Typ nicht als Parameter hat.
   **`{anzahl}` hat derzeit bei keinem Typ einen Wert** (beim User nachgefragt, siehe Offen).
@@ -215,10 +218,12 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   Text „5 von 12 Regeln erfüllt, 1 Hinweis“, bei relevant 0 „Keine Regeln zu prüfen“.
 
 ### Fehler am Feld (erst wenn `abgesendet`)
-- Nur Status **verletzt**. Text T = „<Feldbezug>: <Meldung(en)>“; am Feld „**Fehler:** T“, in der
-  Fehlerübersicht genau T als Link. Feldbezug: Label/legend (`data-text`), bei Personen
-  „Person n, Name“. Grund: Regelsatz-Meldungen sind teils gleich („Kürzen Sie den Text auf
-  höchstens 700 Zeichen.“ bei Problem und Zweck), ohne Bezug gäbe es gleichlautende Links.
+- Nur Status **verletzt**. Text T = „<Feldbezug>: <Meldung(en)>“; am Feld „**Fehler** im Feld T“
+  (Stufe 3, Wunsch User: flüssiger als „Fehler: Zweck: …“), bei der Gruppengröße „**Fehler** bei
+  den Personen: …“; in der Fehlerübersicht genau T als Link. Feldbezug: Label/legend
+  (`data-text`), bei Personen „Name von Person n“. Grund: Regelsatz-Meldungen sind teils gleich
+  („Kürzen Sie den Text …“ bei Problem und Zweck), ohne Bezug gäbe es gleichlautende Links.
+  `fuelleFehlertext(absatz, text, einleitung)`; ohne einleitung (Entwurf laden) weiter „Fehler: …“.
 - Mehrere Regeln am selben Feld → ein Absatz, Meldungen mit Leerzeichen verbunden.
 - Absatz zwischen Beschriftung/Hinweis und Feld (`feld.before`), bei Radiogruppen nach der
   legend. `aria-describedby`: Hinweis, Fehler, Zähler. Fehler-IDs enden immer auf `-fehler`
@@ -227,12 +232,13 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   der überzähligen Personen verweisen per aria-describedby darauf; kein aria-invalid (kein Feld
   ist falsch); Link zum Namen der ersten überzähligen Person. Zu wenige → Radiogruppe Arbeitsform.
 - **Eindeutigkeit:** Fehler an allen beteiligten Feldern (z. B. beide Schwerpunkt-Selects).
-- Regel mit verstecktem/fehlendem Feld (z. B. Pflicht auf notenform ohne Bedingung bei
-  Einzelarbeit): Eintrag „<Bezeichnung>: <Meldung>“ **ohne Link** am Ende der Übersicht.
+- Regel mit verstecktem/fehlendem Feld: Eintrag „<Bezeichnung>: <Meldung>“ **ohne Link** am Ende
+  der Übersicht. Seit Stufe 3 nur noch Absicherung (Benotung ohne Bedingung ist ungültig).
 
 ### Absenden und Fehlerübersicht
 - Submit → `abgesendet = true` → prüfen. kannErzeugen false: Übersicht direkt vor dem `form`,
-  h2 „Es gibt n Probleme“/„1 Problem“ (`tabindex="-1"`, Fokus), Liste in Formularreihenfolge.
+  h2 „Es gibt n Fehlerstellen“/„1 Fehlerstelle“ (Stufe 3: gezählt werden Links/Stellen, nicht
+  Regeln; gleicher Schwerpunkt = 2 Stellen) (`tabindex="-1"`, Fokus), Liste in Formularreihenfolge.
   Link-Klick: Beschriftung (bei Radios/Personen die legend) per scrollIntoView sichtbar, dann
   `focus({preventScroll})` im Feld.
 - Übersicht und Feldfehler **aktualisieren sich live**; ist alles behoben, verschwindet die
@@ -260,6 +266,21 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   gespeichertAm: „Entwurf geladen.“ Zu viele Personen werden geladen, in der Prüfung „offen“,
   nach dem Absenden „verletzt“.
 - Nichts im Browser gespeichert (kein localStorage, keine Cookies).
+
+### Tests (Stufe 3)
+- **Lokaler Server ging in dieser Session nicht:** `python3 -m http.server` wurde vom
+  Auto-Modus-Klassifikator abgelehnt. Deshalb laufen alle Testseiten jetzt per `file://` in
+  Headless Chrome; der Regelsatz kommt als `regeln-daten.js` (`REGELN_TEXT`) eingebettet, fetch
+  wird im Test durch einen Stub ersetzt. Echter fetch-Fehler unter file:// wird mit einer Kopie
+  der index.html geprüft.
+- Scratchpad: `test-editor.html` 181, `test-ladefehler.html` 20, `test-echt.html` 2, Regression
+  `test-studierende.html` 130 und `test-vorschau.html` 19 (Texte an Stufe 3 angepasst), Node
+  `test-stufe1.js` 91 (zwei veraltete Muster aus Stufe 1 korrigiert, Benotungs-Regel ergänzt),
+  `test-stufe2.js` 23. Alles bestanden (05.12.2026).
+- Erzeugtes DOM (Zustand mit 12 Feldfehlern, 3 Fehlerübersichten, Importfehler, Rückfrage,
+  Ladefehler) mit Nu Html Checker: gültig, keine Warnungen. Bildschirmfotos breit/schmal geprüft.
+- Achtung: `kontrast.py` braucht Farben mit `#` (`kontrast.py "#4d4d4d" "#f2f2f2"`). Headless-
+  Screenshots mit `--virtual-time-budget` waren bei schmalen Fenstern leer, ohne gehen sie.
 
 ### Tests (Stufe 2, Teil 2)
 - Scratchpad (nicht im Repo): Testseiten `test-studierende.html` (130 Prüfungen) und
@@ -291,6 +312,85 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
   Normalisierung, Platzhalter, nur 5 globale Namen.
 - Testdaten erkennbar ausgedacht („Testperson A Beispiel“, Matrikelnummern 000101–000199).
   Bei späteren Änderungen an pruefung.js die Tests wieder im Scratchpad nachbauen.
+
+## Regel-Editor (Stufe 3)
+
+### Seite und Start
+- `index.html`: `main.arbeitsflaeche` mit `section.spalte-editor` (h2 „Regel-Editor“, `#editor`) und
+  `section.spalte-vorschau` (h2 „Vorschau …“, Hinweis, `#vorschau`, gestrichelter Rahmen). Ab 72rem
+  zwei Spalten, darunter (und bei 200 % Zoom) untereinander. Nichts fixiert/klebend (B22).
+  Zwei Statusbereiche im HTML: `#statusmeldung` (Formular) und `#editor-statusmeldung` (Editor),
+  damit sich die 100-ms-Timer der beiden Ansagen nicht gegenseitig löschen.
+- `app.js`: `ladeStandard()` (fetch `data/regeln.json`, `cache: no-cache`) wirft Errors mit
+  verständlichem Text: unter `file://` „direkt als Datei geöffnet … StackBlitz“, 404, anderer
+  Status, kaputtes JSON. `beiAenderung(regelsatz)` startet beim ersten Mal `starteFormular`
+  (modus vorschau), danach `aktualisiereRegelsatz`; `null` → „Keine Vorschau: …“.
+
+### API von `js/editor.js` (IIFE, nur `starteEditor` global, kein fetch)
+- `starteEditor(wurzel, { ladeStandard, beiAenderung })` → `{ gibRegelsatz() }` (für export.js).
+- `zustand.regelsatz` ist **immer gültig**: jede Änderung läuft über `aendere(fn)` = an einer Kopie
+  ausprobieren, `pruefeRegelsatz`, nur dann übernehmen + `beiAenderung(kopie)`. Ungültige Eingaben
+  bleiben im Feld, stehen in `zustand.offen` (Feld-ID → Fehlertext) und werden nicht übernommen.
+- Gespeichert wird nur die bereinigte Form (`bereinige`: nur bekannte Felder, getrimmt).
+- **IDs:** alle mit `editor-` (keine Kollision mit dem Formular). Regeln `editor-r<k>-…`,
+  Schwerpunkte `editor-s<k>-titel`; k = laufender Schlüssel, wird nie neu vergeben.
+  `zustand.regelSchluessel` läuft parallel zu `regelsatz.regeln`.
+
+### Aufbau
+- Fest (bleibt bei Import/Zurücksetzen stehen, Fokus geht nicht verloren): Einleitung, Satz zu
+  „(optional)“, `#editor-ladefehler` (tabindex -1, hidden), Abschnitt „Regelsatz speichern und
+  laden“ (Export-Knopf, natives Dateifeld `#editor-import` mit label/Hinweis, Zurücksetzen).
+- Neu aufgebaut aus dem Regelsatz: `form.editor-formular` (novalidate) mit „Allgemein“ (Titel),
+  „Theorieschwerpunkte“ (fieldset, `ol`, je Zeile label „Schwerpunkt n“ + „Schwerpunkt n
+  entfernen“, „Schwerpunkt hinzufügen“), „Regeln“ (h3 `editor-regeln-titel` tabindex -1) und
+  danach `form#editor-neu` „Neue Regel anlegen“. Überschriften h3, Übersichten h4.
+- **Regel = `details.regel`** (zugeklappt, nativ per Tastatur) mit `summary` (Bezeichnung, Kurztext
+  „Problem: höchstens 700 Zeichen, blockiert“, „, abgeschaltet“ als Text) und `fieldset` mit
+  visuell versteckter legend „Regel „…““ (B4): Art-Satz, Checkbox „Aktiv“, Bezeichnung, Parameter
+  (max/laenge als `type=text inputmode=numeric pattern=[0-9]+`, datum als `type=date`), bei
+  Pflicht auf Zusatzfeld Beschriftung + Art (Radios), Wirkung (Radios verletzt/hinweis), Meldung
+  (Hinweis nennt erlaubte Platzhalter), Herkunft (optional), Knopf „Regel „…“ entfernen“.
+- Feldbezug einer Regel ist nicht änderbar (für ein anderes Feld neue Regel anlegen); bedingung
+  wird nur angezeigt („Gilt nur bei Gruppenarbeit“).
+
+### Verhalten
+- Texteingabe gültig → sofort übernommen (Vorschau baut neu auf, Eingaben dort bleiben).
+  Ungültig → nicht übernommen; Fehler erscheint beim Verlassen (`change`) + Ansage „… Die Änderung
+  wurde nicht übernommen.“; ist er sichtbar, passt er sich live an und verschwindet bei Korrektur.
+- Fehlertext am Feld „**Fehler** im Feld <Label> der Regel „<Bezeichnung>“: …“ (Titel/Schwerpunkt
+  ohne Regel), Absatz `<id>-fehler` zwischen Hinweis und Feld, aria-invalid + describedby.
+- Prüfungen: Titel/Bezeichnung/Meldung/Schwerpunkt-Titel/Beschriftung nicht leer; Zahl ganz, nur
+  Ziffern, höchstens 9 Stellen, ab min (Zeichen/Ziffern 1, Personen 2); Datum vollständig;
+  Meldung ohne Platzhalter, die der Typ nicht hat („Entfernen Sie {max}. …“).
+- **Export:** Blob-Download `expose-regelsatz_<titel-kennung>_JJJJ-MM-TT.json`. Gibt es ungültige
+  Eingaben, kein Export, sondern Übersicht `#editor-export-fehler` („Export nicht möglich: n
+  Fehlerstellen“, Links, Fokus, Seitentitel „Fehler: “), verschwindet bei Korrektur live.
+- **Import:** file.text → JSON.parse → pruefeRegelsatz. Fehler: `div#editor-import-fehler.fehlertext`
+  vor dem Feld („Fehler: Die Datei wurde nicht importiert. …“ + Liste, höchstens 10 Gründe),
+  aria-invalid, Ansage, Regelsatz bleibt. Gültig: Editor neu, Meldung + Ansage, Fokus bleibt.
+- **Zurücksetzen:** Rückfrage `#editor-rueckfrage` auf der Seite (kein confirm, B19), Fokus auf den
+  Fragetext (tabindex -1), „Ja, zurücksetzen“/„Abbrechen“, Escape bricht ab, Fokus zurück auf den
+  Knopf. Ja → ladeStandard erneut; Fehler → `#editor-ladefehler` mit Fokus, Regelsatz bleibt.
+  Ohne Regelsatz heißt der Knopf „Standard-Regelsatz laden“ und lädt ohne Rückfrage.
+- **Start-Ladefehler:** Box mit „Fehler: Der Standard-Regelsatz konnte nicht geladen werden.“, Grund,
+  ggf. Liste von pruefeRegelsatz, Hinweis auf Import. Import funktioniert (auch unter file://).
+  Die Box verschwindet beim nächsten erfolgreichen Laden/Import bzw. der nächsten Änderung.
+- **Schwerpunkte:** neue Nummer = max + 1; Nummern bleiben beim Entfernen (Entwürfe passen weiter).
+  Neue Zeile ohne Titel ist noch nicht im Regelsatz (steht in `offen`, blockiert Export). Der
+  letzte Schwerpunkt mit Titel kann nicht weg: Knopf bleibt aktiv und erklärt es (B13).
+  Fokus nach Entfernen: Titelfeld an derselben Stelle, sonst das vorige.
+- **Regel entfernen:** Fokus auf die `summary` an derselben Stelle, sonst die vorige, ohne Regeln
+  auf „Regeln“. Pflicht auf Zusatzfeld nimmt das Feld mit; hängen noch andere Regeln am Feld,
+  erklärt der Knopf, dass die zuerst weg müssen (nichts verschwindet ungefragt).
+- **Neue Regel:** Art (Pflichtangabe/Zeichengrenze), Formularfeld (Pflicht: Felder ohne jede
+  Pflichtangabe + vorhandene Zusatzfelder ohne Pflicht + „Neues Feld anlegen“; Zeichengrenze: alle
+  Textfelder inkl. Zusatzfelder), bei „Neues Feld“ Beschriftung + einzeilig/mehrzeilig, bei
+  Zeichengrenze Höchstzahl, Bezeichnung und Meldung (vorgeschlagen, bis man selbst tippt:
+  `data-vorschlag`), Wirkung, Herkunft. Fehler → Übersicht `#editor-neu-fehler` („Regel nicht
+  angelegt: n Fehlerstellen“, Fokus, Titel „Fehler: “), danach live. Erfolg: Regel am Ende der
+  Liste (aufgeklappt, Fokus auf ihre summary), Formular geleert, Ansage. IDs: `pflicht-<feld>`,
+  `laenge-<feld>` (+ -2 …), Zusatzfeld-ID aus der Beschriftung (ä→ae …). Pflicht auf `notenform`
+  bekommt automatisch `bedingung: "gruppe"`.
 
 ## Werkzeuge
 
@@ -374,6 +474,16 @@ Neue IDs: `entwurf-titel`, `entwurf-datei`, `entwurf-datei-hinweis`, `entwurf-da
 | 05.12.2026 | „Entwurf laden“ als sichtbares natives Dateifeld mit label (kein versteckter Input hinter einem Button) | B2: natives Element reicht, Tastatur/Screenreader ohne Nachbau |
 | 05.12.2026 | Erfolgsmeldungen (Entwurf gespeichert/geladen, alles erfüllt) auch sichtbar, nicht nur im Statusbereich | Statusbereich ist visuell versteckt; Sehende sollen auch eine Rückmeldung bekommen |
 | 05.12.2026 | Beim Laden: Gruppe mit < 2 Personen bekommt eine leere Person dazu | gleiche Regel wie im Formular, es wird nichts gelöscht |
+| 05.12.2026 | Stufe 3: Benotung-Pflicht ohne `bedingung: "gruppe"` lehnt `pruefeRegelsatz` ab (nicht nur der Editor) | Import wird so mit derselben Regel geprüft; Vorgabe aus dem Skill-Hinweis |
+| 05.12.2026 | Fehlertext „Fehler im Feld X: …“ / „Fehler bei den Personen: …“, Übersicht „n Fehlerstellen“ | Wunsch User (flüssiger; Zählung nach Stellen, nicht nach Regeln) |
+| 05.12.2026 | Editor-Regeln als details/summary, zugeklappt | 14 Regeln mit je ~7 Feldern wären sonst unübersichtlich; nativ per Tastatur |
+| 05.12.2026 | Feldbezug bestehender Regeln nicht änderbar, bedingung nur angezeigt; Bezeichnung änderbar | „Parameter“ = Zahlen/Datum; anderes Feld = neue Regel. Bezeichnung braucht man für neue Regeln ohnehin |
+| 05.12.2026 | Gültige Eingaben sofort übernehmen, Fehler erst beim Verlassen zeigen (dann live) | Vorschau „sofort“; keine Fehlermeldungen mitten im Tippen (z. B. leeres Feld vor „700“) |
+| 05.12.2026 | Export nur ohne ungültige Eingaben, sonst Fehlerübersicht | sonst fehlten Werte in der Datei, die im Editor zu sehen sind |
+| 05.12.2026 | Schwerpunkt-Nummern bleiben beim Entfernen, neue = max + 1 | gespeicherte Entwürfe verweisen auf die Nummer |
+| 05.12.2026 | Pflicht auf eigenem Zusatzfeld entfernen nimmt das Feld mit; blockiert, solange andere Regeln am Feld hängen | Feld ohne Pflicht wäre ohnehin unsichtbar; nichts verschwindet ungefragt |
+| 05.12.2026 | Eigener Statusbereich `#editor-statusmeldung` | Formular und Editor leeren ihren Bereich vor jeder Ansage, sonst überschreiben sie sich |
+| 05.12.2026 | Laden von data/regeln.json in app.js, Prüfen und Anzeigen im Editor | editor.js bleibt ohne fetch und testbar; B20 |
 
 ## Stand
 
@@ -399,6 +509,14 @@ Nur `js/formular.js` und `css/formular.css` geändert (pruefung.js unverändert)
 mit Fortschritt-SVG, Fehler am Feld nach dem Absenden, Fehlerübersicht mit Fokus und Titel,
 Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
 
+**Stufe 3 (Regel-Editor), 05.12.2026: erledigt.**
+Vorher drei Korrekturen: Titel „Web Technologie – WS 2026“ und Herkunftsangaben in
+`data/regeln.json` wörtlich vom User; Feldfehler „Fehler im Feld …“; Übersicht „n Fehlerstellen“.
+Neu: `js/editor.js`, `css/editor.css`, `app.js` (Ladefehler), `index.html` (zwei Spalten, zweiter
+Statusbereich), `pruefung.js` (Benotung nur mit Bedingung Gruppe). Tests und Skill siehe oben.
+Skill-Befunde (behoben): B10 Import-Fehler ohne Behebungshinweis, B2 überflüssiges
+aria-labelledby am Formular „Neue Regel“.
+
 ## Offen / Hinweise für später
 
 - **Von Hand im Browser testen (Stufe 2, Teil 2):** echtes Entwurf laden/speichern in Chrome und
@@ -410,7 +528,8 @@ Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
   druck.css ausblenden.
 - **B10/Gruppengröße:** Die Meldung kommt aus dem Regelsatz („Eine Gruppe besteht aus 2 bis 3
   Personen …“) und nennt nicht, welche Person zu viel ist. Steht in der Prüfung (Ist: 4 Personen)
-  und im Lade-Hinweis. Im Editor (Stufe 3) gute Meldungen als Vorlage anbieten.
+  und im Lade-Hinweis. Der Editor schlägt für neue Regeln Meldungen vor; für die Gruppengröße
+  kann die Meldung im Editor geändert werden.
 - Laden ersetzt die Angaben ohne Rückfrage (B19 verbietet confirm). Steht im Hinweis am Feld.
   Falls gewünscht: später „Rückgängig“ anbieten.
 - Zusatzfeld-Werte aus einem Entwurf, die es im Regelsatz nicht gibt, bleiben unsichtbar in den
@@ -422,7 +541,7 @@ Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
   (3) Die Frist 06.11.2026 ist heute (05.12.2026) schon vorbei, Studierende sähen sofort den Hinweis.
 - **Druck/PDF-Stufe:** `notenform` bleibt bei Einzelarbeit in den Angaben (Entscheidung User:
   nie ungefragt löschen). Beim PDF nicht ausgeben, wenn keine Gruppenarbeit.
-- **Editor (Stufe 3):** Pflichtangabe auf `notenform` sollte immer `bedingung: "gruppe"` haben,
+- **Erledigt in Stufe 3:** Pflichtangabe auf `notenform` sollte immer `bedingung: "gruppe"` haben,
   sonst ist bei Einzelarbeit ein verstecktes Feld Pflicht. Editor-IDs dürfen nicht mit den
   Formular-IDs kollidieren (`problem`, `zweck`, `projekttitel`, `person-…`, `zusatz-…`,
   `person-hinzufuegen`, `personen-hinweis`, `arbeitsform-…`, `notenform-…`).
@@ -434,7 +553,7 @@ Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
 - Skill-Basis: Vor dem ersten Commit einer neuen Stufe vergleicht das Skript mit der vorigen
   Stufe (prüft also etwas mehr). Unkritisch.
 
-- **fetch unter file://:** `app.js` soll `data/regeln.json` per fetch laden. Das klappt nur,
+- **Erledigt in Stufe 3 (verständliche Meldung + Import geht):** fetch unter file://. `app.js` lädt `data/regeln.json` per fetch. Das klappt nur,
   wenn `index.html` über HTTP läuft (StackBlitz oder lokaler Server). Per Doppelklick
   blockieren Chrome und Firefox den fetch. Beim Anlegen von `regeln.json` entscheiden,
   ob es eine verständliche Fehlermeldung (B12) mit Hinweis auf StackBlitz gibt und ob
@@ -444,3 +563,11 @@ Entwurf speichern/laden. Alle Tests bestanden, Skill ohne Verstöße.
   `nu-html-check.sh` prüfen (steht auch im Skill).
 - StackBlitz-Link nach dem ersten Push einmal öffnen und prüfen.
 - Optional: Der Nu Html Checker kann auch CSS prüfen (`--css`), bisher nicht eingerichtet.
+- **Von Hand testen (Stufe 3):** echter Export/Import in Chrome und Firefox (Download-Dialog,
+  Dateiauswahl), `input type="date"` mit Tastatur in beiden Browsern, VoiceOver/NVDA: summary der
+  Regeln (Bezeichnung + Kurztext + „abgeschaltet“), Rückfrage beim Zurücksetzen, Ansage des
+  Ladefehlers direkt nach dem Laden der Seite (manche Screenreader lesen Statusmeldungen so früh
+  nicht vor; der Text steht aber sichtbar oben im Editor).
+- Editor: Bei sehr vielen Regeln wäre „Alle aufklappen/zuklappen“ praktisch (nicht gebaut).
+- Für export.js (Stufe 4): Regelsatz über `editor.gibRegelsatz()` holen; app.js hält die
+  Rückgabe von `starteEditor` derzeit nicht fest, dort ergänzen.

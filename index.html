@@ -14,25 +14,29 @@
   <script src="js/app.js" defer></script>
 </head>
 <body>
-  <header>
+  <header class="seitenkopf">
     <h1>Exposé-Check</h1>
     <p>Legen Sie die formalen Vorgaben für Exposés fest und laden Sie daraus eine Datei für Ihre Studierenden herunter.</p>
   </header>
 
-  <main>
-    <section>
-      <h2>Regel-Editor</h2>
-      <p>Der Regel-Editor folgt in einer späteren Stufe.</p>
+  <main class="arbeitsflaeche">
+    <section class="spalte spalte-editor" aria-labelledby="editor-ueberschrift">
+      <h2 id="editor-ueberschrift">Regel-Editor</h2>
+      <div id="editor">
+        <p>Der Regel-Editor wird geladen …</p>
+      </div>
     </section>
 
-    <section>
-      <h2>Vorschau des Exposé-Formulars</h2>
+    <section class="spalte spalte-vorschau" aria-labelledby="vorschau-ueberschrift">
+      <h2 id="vorschau-ueberschrift">Vorschau des Exposé-Formulars</h2>
+      <p class="vorschau-hinweis">So sieht das Formular für Ihre Studierenden aus. Sie können es hier ausprobieren, es wird nichts gespeichert.</p>
       <div id="vorschau">
         <p>Die Vorschau wird geladen …</p>
       </div>
     </section>
 
     <div id="statusmeldung" role="status" class="visuell-versteckt"></div>
+    <div id="editor-statusmeldung" role="status" class="visuell-versteckt"></div>
   </main>
 </body>
 </html>

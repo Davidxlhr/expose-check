@@ -801,6 +801,12 @@
         return;
       }
       pruefeParameter(regel, typ, name, zusatzIds, fehler);
+
+      // Die Benotung wird nur bei Gruppenarbeit abgefragt (sonst ein verstecktes Pflichtfeld)
+      if (regel.typ === 'pflichtangabe' && regel.parameter.feld === 'notenform' && regel.bedingung === null) {
+        fehler.push('Die Regel ' + name + ' macht die Benotung zur Pflichtangabe. Die Benotung wird nur bei ' +
+          'Gruppenarbeit abgefragt, deshalb muss ‚bedingung‘ hier „gruppe“ sein.');
+      }
     });
 
     return ergebnis();

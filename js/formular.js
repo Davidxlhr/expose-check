@@ -178,13 +178,23 @@
     }
   }
 
-  /** Text einer Fehlermeldung: sichtbar „Fehler:“ davor (B9) */
-  function fuelleFehlertext(absatz, text) {
-    if (absatz.getAttribute('data-text') === text) {
+  /**
+   * Text einer Fehlermeldung, sichtbar mit „Fehler“ vorne (B9).
+   * Ohne einleitung: „Fehler: <text>“. Mit einleitung (z. B. „im Feld“):
+   * „Fehler im Feld Zweck: Kürzen Sie …“, text ist dann „Zweck: Kürzen Sie …“,
+   * also genau der Wortlaut des Links in der Fehlerübersicht.
+   */
+  function fuelleFehlertext(absatz, text, einleitung) {
+    const ganz = einleitung ? einleitung + ' ' + text : ': ' + text;
+    if (absatz.getAttribute('data-text') === ganz) {
       return; // gleicher Text: nichts anfassen, damit nichts neu vorgelesen wird
     }
-    absatz.setAttribute('data-text', text);
-    absatz.replaceChildren(el('strong', { text: 'Fehler:' }), ' ' + text);
+    absatz.setAttribute('data-text', ganz);
+    if (einleitung) {
+      absatz.replaceChildren(el('strong', { text: 'Fehler' }), ' ' + ganz);
+    } else {
+      absatz.replaceChildren(el('strong', { text: 'Fehler:' }), ' ' + text);
+    }
   }
 
   function zaehlerText(laenge, max) {
@@ -1021,7 +1031,7 @@
 
     /**
      * Wohin gehört die Meldung zu einem Feld aus ergebnis.felder?
-     * Liefert { fehlerId, bezug, linkId, anker, beschrieben, ungueltig, setze }
+     * Liefert { fehlerId, bezug, einleitung, linkId, anker, beschrieben, ungueltig, setze }
      * oder null, wenn das Feld gerade nicht sichtbar ist.
      *  - Textfeld/Auswahlliste: Absatz <id>-fehler direkt vor dem Feld
      *  - Radiobutton: Absatz <gruppe>-fehler direkt nach der legend; aria-invalid
@@ -1038,6 +1048,7 @@
         return {
           fehlerId: gruppe.getAttribute('data-gruppe') + '-fehler',
           bezug: legende.getAttribute('data-text'),
+          einleitung: 'im Feld',
           linkId: id,
           anker: gruppe,
           beschrieben: [gruppe],
@@ -1047,11 +1058,12 @@
       }
       let bezug = feld.labels && feld.labels[0] ? feld.labels[0].getAttribute('data-text') : id;
       if (feld.hasAttribute('data-person')) {
-        bezug = 'Person ' + (Number(feld.getAttribute('data-person')) + 1) + ', ' + bezug;
+        bezug = bezug + ' von Person ' + (Number(feld.getAttribute('data-person')) + 1);
       }
       return {
         fehlerId: id + '-fehler',
         bezug: bezug,
+        einleitung: 'im Feld',
         linkId: id,
         anker: feld,
         beschrieben: [feld],
@@ -1076,6 +1088,7 @@
       return {
         fehlerId: 'personen-fehler',
         bezug: 'Personen',
+        einleitung: 'bei den',
         linkId: felder[0],
         anker: teile.personenKopfEnde,
         beschrieben: fieldsets,
@@ -1087,8 +1100,9 @@
     /**
      * Alle Fehler (nur Status „verletzt“; Hinweise blockieren nicht und sind
      * keine Fehler). Mehrere Regeln am selben Feld ergeben einen Eintrag.
-     * Text = „<Feld>: <Meldung>“, am Feld steht „Fehler: “ davor; in der
-     * Fehlerübersicht steht genau derselbe Text als Link (B11).
+     * Text = „<Feld>: <Meldung>“, am Feld steht „Fehler im Feld “ (bei der
+     * Gruppengröße „Fehler bei den “) davor; in der Fehlerübersicht steht
+     * genau dieser Text als Link (B11), z. B. „Name von Person 2: …“.
      * Reihenfolge wie im Formular; Regeln ohne sichtbares Feld stehen am Ende
      * ohne Link (z. B. Pflicht auf einem gerade versteckten Feld).
      */
@@ -1160,7 +1174,7 @@
           absatz = el('p', { id: id, class: 'fehlertext' });
           f.setze(absatz);
         }
-        fuelleFehlertext(absatz, f.text);
+        fuelleFehlertext(absatz, f.text, f.einleitung);
         f.ungueltig.forEach(function (element) { ungueltig.add(element); });
         f.beschrieben.forEach(function (element) {
           if (!beschrieben.has(element)) {
@@ -1199,7 +1213,8 @@
       if (!teile.uebersicht.isConnected) {
         teile.formular.before(teile.uebersicht);
       }
-      teile.uebersichtTitel.textContent = 'Es gibt ' + anzahlText(fehler.length, 'Problem', 'Probleme');
+      // gezählt werden Stellen (Links), nicht Regeln: gleicher Schwerpunkt = 2 Stellen
+      teile.uebersichtTitel.textContent = 'Es gibt ' + anzahlText(fehler.length, 'Fehlerstelle', 'Fehlerstellen');
       teile.uebersichtListe.replaceChildren.apply(teile.uebersichtListe, fehler.map(function (f) {
         return el('li', {}, [
           f.linkId ? el('a', { href: '#' + f.linkId, 'data-ziel': f.linkId, text: f.text }) : f.text
